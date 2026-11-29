@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Meteo Campania</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1F3A5F">
+  <link rel="apple-touch-icon" href="icone/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Meteo">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="caricamento">Caricamento…</div>
+
+  <header>
+    <h1>Meteo Campania</h1>
+    <span id="statoDati"></span>
+    <button id="btnEsci" hidden>Esci</button>
+  </header>
+
+  <!-- 1. ACCESSO -->
+  <section id="accesso" hidden>
+    <h2>Accesso</h2>
+    <input id="email" type="email" placeholder="Email" autocomplete="username">
+    <input id="password" type="password" placeholder="Password" autocomplete="current-password">
+    <button id="btnAccedi">Accedi</button>
+    <button id="btnRecupera" class="link">Password dimenticata?</button>
+    <p id="msgAccesso" class="errore"></p>
+  </section>
+
+  <!-- 2. APP -->
+  <main id="app" hidden>
+    <!-- Scheda MAPPA -->
+    <section id="schedaMappa" class="scheda">
+      <div class="barra">
+        <select id="selGrandezza">
+          <option value="t">Temperatura (°C)</option>
+          <option value="vento">Vento (km/h)</option>
+          <option value="raffica">Raffica (km/h)</option>
+          <option value="pioggia">Pioggia oggi (mm)</option>
+          <option value="ur">Umidità (%)</option>
+          <option value="p">Pressione (hPa)</option>
+        </select>
+        <label><input type="checkbox" id="chkRadar"> Radar</label>
+        <button id="btnAnima" disabled>▶ Ultima ora</button>
+        <span id="oraRadar"></span>
+      </div>
+      <div id="mappa"></div>
+    </section>
+
+    <!-- Scheda PREVISIONI -->
+    <section id="schedaPrevisioni" class="scheda" hidden>
+      <div class="barra">
+        <select id="selLocalita"></select>
+        <span id="aggPrev"></span>
+      </div>
+      <div class="grafico"><canvas id="gTemp"></canvas></div>
+      <div class="grafico"><canvas id="gPioggia"></canvas></div>
+      <div class="grafico"><canvas id="gVento"></canvas></div>
+      <div class="grafico"><canvas id="gPress"></canvas></div>
+    </section>
+
+    <!-- Scheda INFO -->
+    <section id="schedaInfo" class="scheda" hidden>
+      <h2>Fonti dei dati</h2>
+      <p>Stazioni: <a href="https://www.meteonetwork.it" target="_blank" rel="noopener">MeteoNetwork</a> (CC BY 4.0).
+         Radar: <a href="https://radar.protezionecivile.it" target="_blank" rel="noopener">Dipartimento della Protezione Civile</a>.
+         Previsioni: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0), modelli ECMWF IFS e NCEP GFS.
+         Cartografia: © OpenStreetMap contributors.</p>
+      <p>Uso esclusivamente personale e non commerciale.</p>
+      <div id="pannelloAdmin" hidden>
+        <h2>Amministrazione</h2>
+        <button id="btnAggiorna">Aggiorna ora tutti i dati</button>
+        <pre id="esitoAggiorna"></pre>
+      </div>
+      <p class="versione">Versione 1.0</p>
+    </section>
+
+    <!-- Pannello grafico storico della stazione -->
+    <div id="pannelloStazione" hidden>
+      <div class="pannello">
+        <button id="btnChiudiStazione" class="chiudi">✕</button>
+        <h3 id="titoloStazione"></h3>
+        <div class="grafico"><canvas id="gStazione"></canvas></div>
+      </div>
+    </div>
+
+    <nav>
+      <button data-scheda="schedaMappa" class="attiva">Mappa</button>
+      <button data-scheda="schedaPrevisioni">Previsioni</button>
+      <button data-scheda="schedaInfo">Info</button>
+    </nav>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.2/dist/chart.umd.min.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

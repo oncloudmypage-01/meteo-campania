@@ -1,0 +1,29 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1a1a1a; }
+body { display: flex; flex-direction: column; }
+header { background: #1F3A5F; color: #fff; display: flex; align-items: center; gap: 10px; padding: 8px 12px; padding-top: max(8px, env(safe-area-inset-top)); }
+header h1 { font-size: 1.1rem; margin: 0; flex: 1; }
+#statoDati { font-size: .75rem; opacity: .85; }
+button { font: inherit; padding: 8px 12px; border: 0; border-radius: 8px; background: #2E6DB4; color: #fff; cursor: pointer; }
+button:disabled { opacity: .5; }
+button.link { background: none; color: #2E6DB4; padding: 4px 0; }
+input, select { font: inherit; padding: 8px; border: 1px solid #c9d3df; border-radius: 8px; }
+#caricamento { position: fixed; inset: 0; background: #fff; display: flex; align-items: center; justify-content: center; z-index: 5000; }
+#accesso { max-width: 360px; margin: 40px auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.errore { color: #c0392b; min-height: 1.2em; }
+main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.scheda { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: auto; }
+.barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px; background: #f3f6fa; }
+#mappa { flex: 1; min-height: 300px; }
+#oraRadar, #aggPrev { font-size: .8rem; color: #555; }
+.grafico { position: relative; height: 260px; padding: 8px; }
+nav { display: flex; border-top: 1px solid #c9d3df; padding-bottom: env(safe-area-inset-bottom); }
+nav button { flex: 1; border-radius: 0; background: #fff; color: #1F3A5F; }
+nav button.attiva { background: #1F3A5F; color: #fff; }
+#schedaInfo { padding: 12px; }
+.versione { font-size: .75rem; color: #777; }
+#pannelloStazione { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 3000; display: flex; align-items: center; justify-content: center; }
+.pannello { background: #fff; border-radius: 12px; width: min(720px, 94vw); padding: 12px; position: relative; }
+.chiudi { position: absolute; right: 8px; top: 8px; padding: 4px 10px; }
+.etichetta span { display: inline-block; padding: 1px 4px; border-radius: 4px; font-size: 11px; font-weight: 700; color: #111; border: 1px solid rgba(0,0,0,.35); white-space: nowrap; transform: translate(-50%, -50%); }
+[hidden] { display: none !important; }

@@ -1,0 +1,10 @@
+node_modules/
+functions/node_modules/
+.env
+.env.*
+functions/.secret.local
+*serviceAccount*.json
+.firebase/
+*-debug.log
+.DS_Store
+Thumbs.db

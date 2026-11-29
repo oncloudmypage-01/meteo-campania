@@ -1,0 +1,27 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // È "autorizzato" solo chi ha un documento in utenti/{uid}, creato dall'amministratore
+    function autorizzato() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/utenti/$(request.auth.uid));
+    }
+    function admin() {
+      return autorizzato()
+        && get(/databases/$(database)/documents/utenti/$(request.auth.uid)).data.ruolo == "admin";
+    }
+
+    match /utenti/{uid} {
+      allow read:  if request.auth != null && (request.auth.uid == uid || admin());
+      allow write: if admin();
+    }
+    // Dati meteo: li scrivono SOLO le Cloud Functions (che non sono soggette alle regole)
+    match /realtime/{id}   { allow read: if autorizzato(); allow write: if false; }
+    match /storico/{id}    { allow read: if autorizzato(); allow write: if false; }
+    match /radar/{id}      { allow read: if autorizzato(); allow write: if false; }
+    match /previsioni/{id} { allow read: if autorizzato(); allow write: if false; }
+    // Configurazione (elenco località): la modifica solo l'amministratore
+    match /config/{id}     { allow read: if autorizzato(); allow write: if admin(); }
+  }
+}
