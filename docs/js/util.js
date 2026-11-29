@@ -22,11 +22,11 @@ export function formatta(valore, dec) {
   return valore === null || valore === undefined ? "–" : Number(valore).toFixed(dec);
 }
 
-// Una stazione è "vecchia" se il dato ha più di 60 minuti
+// Una stazione è "vecchia" se il dato ha più di 90 minuti
 export function datoRecente(oraUtc, adesso = Date.now()) {
   if (!oraUtc) return false;
   const t = Date.parse(String(oraUtc).replace(" ", "T") + (String(oraUtc).endsWith("Z") ? "" : "Z"));
-  return !Number.isNaN(t) && adesso - t < 60 * 60000;
+  return !Number.isNaN(t) && adesso - t < 90 * 60000;   // ogni stazione si rilegge ogni ~55 min
 }
 
 // Allinea le serie dei due modelli sullo stesso asse dei tempi

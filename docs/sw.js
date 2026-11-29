@@ -1,5 +1,5 @@
 // sw.js — service worker: rete prima, cache solo senza connessione
-const CACHE = "meteo-v1";                    // incrementare a ogni rilascio (meteo-v2, v3...)
+const CACHE = "meteo-v2";                    // incrementare a ogni rilascio (meteo-v2, v3...)
 const FILES = ["./", "index.html", "style.css", "manifest.json",
                "js/app.js", "js/config.js", "js/mappa.js", "js/previsioni.js", "js/util.js"];
 

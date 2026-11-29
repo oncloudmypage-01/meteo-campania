@@ -17,49 +17,64 @@ setGlobalOptions({ region: "europe-west1", maxInstances: 2 });
 
 // ---------------- Parametri di configurazione ----------------
 const MNW_TOKEN = defineSecret("MNW_TOKEN");      // token MeteoNetwork STANDARD (mai nel codice!)
-// Codici MeteoNetwork delle stazioni da leggere (si trovano nella scheda di ogni stazione).
-// Ogni stazione richiede circa 1,5 secondi: restare entro MAX_STAZIONI.
+// Stazioni MeteoNetwork da leggere. Nome e coordinate servono come RISERVA quando
+// l'API non li fornisce (fonte: LiveMap MeteoNetwork, selezione del 29/11/2026).
 const STAZIONI_ELENCO = [
   // Sannio (BN)
-  "cmp187", // Benevento
-  "cmp018", // Pontelandolfo
-  "cmp087", // Campoli del Monte Taburno
-  "cmp119", // San Salvatore Telesino
-  "cmp132", // Melizzano
-  "cmp176", // Cusano Mutri
-  "cmp090", // Baselice
-  "cmp108", // San Bartolomeo in Galdo
+  { codice: "cmp187", nome: "Benevento", lat: 41.1340, lon: 14.7734 },
+  { codice: "cmp018", nome: "Pontelandolfo", lat: 41.2880, lon: 14.6757 },
+  { codice: "cmp087", nome: "Campoli del Monte Taburno", lat: 41.1322, lon: 14.6453 },
+  { codice: "cmp119", nome: "San Salvatore Telesino", lat: 41.2469, lon: 14.4728 },
+  { codice: "cmp132", nome: "Melizzano", lat: 41.1611, lon: 14.5042 },
+  { codice: "cmp176", nome: "Cusano Mutri", lat: 41.3372, lon: 14.5133 },
+  { codice: "cmp090", nome: "Baselice", lat: 41.3936, lon: 14.9716 },
+  { codice: "cmp108", nome: "San Bartolomeo in Galdo", lat: 41.4222, lon: 15.0408 },
   // Irpinia (AV)
-  "cmp190", // Montoro (S. Pietro)
-  "cmp167", // Serino
-  "cmp130", // Lauro (Torriello)
-  "cmp118", // Montella
-  "cmp181", // Montemarano
-  "cmp306", // Lioni
-  "cmp128", // Caposele
-  "cmp111", // Conza della Campania
+  { codice: "cmp190", nome: "Montoro (S. Pietro)", lat: 40.8183, lon: 14.7814 },
+  { codice: "cmp167", nome: "Serino", lat: 40.8925, lon: 14.8444 },
+  { codice: "cmp130", nome: "Lauro (Torriello)", lat: 40.8586, lon: 14.6156 },
+  { codice: "cmp118", nome: "Montella", lat: 40.8386, lon: 15.0394 },
+  { codice: "cmp181", nome: "Montemarano", lat: 40.9122, lon: 15.0053 },
+  { codice: "cmp306", nome: "Lioni", lat: 40.8793, lon: 15.1799 },
+  { codice: "cmp128", nome: "Caposele", lat: 40.8136, lon: 15.2264 },
+  { codice: "cmp111", nome: "Conza della Campania", lat: 40.8619, lon: 15.2819 },
   // Casertano (CE)
-  "cmp140", // Santa Maria a Vico
-  "cmp101", // Caiazzo (Cameralunga)
-  "cmp063", // Alife
-  "cmp120", // Marcianise (San Marco Evangelista)
-  "cmp183", // Grazzanise
-  "cmp110", // Cellole
+  { codice: "cmp140", nome: "Santa Maria a Vico", lat: 41.0275, lon: 14.4861 },
+  { codice: "cmp101", nome: "Caiazzo (Cameralunga)", lat: 41.1944, lon: 14.3588 },
+  { codice: "cmp063", nome: "Alife", lat: 41.3292, lon: 14.3299 },
+  { codice: "cmp120", nome: "Marcianise (S. Marco Evangelista)", lat: 41.0225, lon: 14.3358 },
+  { codice: "cmp183", nome: "Grazzanise", lat: 41.0926, lon: 14.1056 },
+  { codice: "cmp110", nome: "Cellole", lat: 41.1964, lon: 13.8383 },
   // Napoletano (NA)
-  "cmp080", // Napoli Vomero
-  "cmp059", // Boscoreale
-  "cmp016", // Sorrento (Priora)
+  { codice: "cmp080", nome: "Napoli Vomero", lat: 40.8411, lon: 14.2291 },
+  { codice: "cmp059", nome: "Boscoreale", lat: 40.7892, lon: 14.5158 },
+  { codice: "cmp016", nome: "Sorrento (Priora)", lat: 40.6187, lon: 14.3576 },
   // Salernitano (SA)
-  "cmp112", // Salerno
-  "cmp186", // Nocera Inferiore (S. Mauro)
-  "cmp165", // Tramonti
-  "cmp124", // Battipaglia
-  "cmp073", // Oliveto Citra (Acquara)
-  "cmp075", // Padula (Vallo di Diano)
-  "cmp074", // Roscigno
-  "cmp109", // Torre Orsaia
+  { codice: "cmp112", nome: "Salerno", lat: 40.6439, lon: 14.8367 },
+  { codice: "cmp186", nome: "Nocera Inferiore (S. Mauro)", lat: 40.7633, lon: 14.6272 },
+  { codice: "cmp165", nome: "Tramonti", lat: 40.6964, lon: 14.6456 },
+  { codice: "cmp124", nome: "Battipaglia", lat: 40.6036, lon: 14.9747 },
+  { codice: "cmp073", nome: "Oliveto Citra (Acquara)", lat: 40.6930, lon: 15.2009 },
+  { codice: "cmp075", nome: "Padula (Vallo di Diano)", lat: 40.3522, lon: 15.6179 },
+  { codice: "cmp074", nome: "Roscigno", lat: 40.3992, lon: 15.3473 },
+  { codice: "cmp109", nome: "Torre Orsaia", lat: 40.1319, lon: 15.4586 },
 ];
-const MAX_STAZIONI = 60;                           // tetto di sicurezza (tempo massimo 120 s)
+const MAX_STAZIONI = 60;                           // tetto di sicurezza sull'elenco
+// LIMITE REALE MeteoNetwork (token STANDARD), misurato il 29/11/2026 dagli header della risposta:
+// "x-ratelimit-limit: 3" su una finestra di circa 5 minuti (lo swagger indica 5/minuto, ma il server
+// accetta 3 richieste, poi risponde 429 senza Retry-After fino al termine della finestra).
+// Strategia: ogni 5 minuti si leggono 3 stazioni a rotazione → giro completo di 33 stazioni ≈ 55 minuti.
+const RICHIESTE_PER_FINESTRA = 3;                  // valore di riserva; si usa x-ratelimit-limit se presente
+const FINESTRA_MS = 5 * 60000;
+const MARGINE_FINESTRA_MS = 5000;                  // margine per non partire un attimo prima del rinnovo
+const ATTESA_MAX_INIZIO_MS = 30000;                // si attende al più 30 s il rinnovo, altrimenti si salta
+const PAUSA_TRA_RICHIESTE_MS = 1500;               // comunque mai più di 1 richiesta al secondo
+const RETRY_AFTER_MAX_MS = 20000;                  // dopo un 429 si riprova una volta solo se Retry-After ≤ 20 s
+const TIMEOUT_RICHIESTA_MS = 10000;                // tempo massimo per una singola richiesta HTTP
+const DURATA_BLOCCO_MS = 110000;                   // il blocco scade da solo entro il timeout di 120 s
+const RIPROVA_INDISPONIBILE_MS = 6 * 3600000;      // stazione senza dati via API: si ricontrolla dopo 6 ore
+const SCADENZA_DATO_MS = 24 * 3600000;             // una stazione non letta da 24 ore esce dalla mappa
+const DOC_STATO = "sistema/stazioni";              // blocco anti-concorrenza, cursore e finestra del limite
 const UA = "MeteoCampania-uso-personale/1.0 (oncloudmypage@gmail.com)";
 const GIORNI_STORICO = 7;                          // dopo 7 giorni lo storico si cancella (TTL)
 
@@ -79,63 +94,216 @@ const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 const num = (v) => (v === null || v === undefined || v === "" || isNaN(Number(v)) ? null : Number(v));
 
 // ---------------- 1. Stazioni MeteoNetwork ----------------
-function normalizzaStazione(s) {
+// Coordinata valida: numero diverso da zero (alcune stazioni pubblicano 0 o vuoto)
+const coord = (v) => { const n = num(v); return n === null || n === 0 ? null : n; };
+
+// Converte la risposta MeteoNetwork (nomi dei campi dallo swagger v3) nei nomi brevi usati dall'app.
+// "rif" è la voce di STAZIONI_ELENCO: fornisce nome e coordinate di riserva.
+function normalizzaStazione(s, rif) {
+  const lat = coord(s.latitude), lon = coord(s.longitude);
+  const riserva = lat === null || lon === null;
   return {
-    codice: s.station_code,
-    nome: s.place || s.name || s.station_code,
-    lat: num(s.latitude), lon: num(s.longitude), quota: num(s.altitude),
+    codice: rif.codice,
+    nome: s.name || s.place || rif.nome,
+    lat: riserva ? rif.lat : lat, lon: riserva ? rif.lon : lon,
+    coordRiserva: riserva,
+    quota: num(s.altitude),
     ora: s.observation_time_utc || s.observation_time_local || null,
-    t: num(s.temperature), ur: num(s.rel_humidity), p: num(s.smlp),
-    vento: num(s.wind_speed), raffica: num(s.wind_gust), dir: num(s.wind_direction),
+    t: num(s.temperature), ur: num(s.rh ?? s.rel_humidity), p: num(s.smlp),
+    vento: num(s.wind_speed), raffica: num(s.wind_gust),
+    dir: num(s.wind_direction_degree ?? s.wind_direction),   // wind_direction può essere "NNE"
     pioggia: num(s.daily_rain), intensita: num(s.rain_rate),
   };
 }
 
-async function scaricaStazioni(token) {
-  const headers = { Authorization: "Bearer " + token.trim(), "User-Agent": UA };
-  if (STAZIONI_ELENCO.length > MAX_STAZIONI) logger.warn("Elenco troppo lungo: lette solo le prime " + MAX_STAZIONI);
-  const out = [];
-  for (const codice of STAZIONI_ELENCO.slice(0, MAX_STAZIONI)) {
-    const r = await fetch("https://api.meteonetwork.it/v3/data-realtime/" + codice, { headers });
-    if (r.ok) {
-      const j = await r.json();
-      const s = Array.isArray(j) ? j[0] : j;          // la risposta può essere un elenco di un elemento
-      if (s) out.push(normalizzaStazione(s));
-    } else {
-      logger.warn("Stazione " + codice + ": HTTP " + r.status);
-    }
-    await pausa(1100);                             // rispetto del limite: 1 richiesta al secondo
-  }
-  return out;
+// Header Retry-After: secondi ("30") oppure data HTTP ("Sun, 29 Nov 2026 12:00:00 GMT") → millisecondi
+function leggiRetryAfter(v) {
+  if (!v) return null;
+  const sec = Number(v);
+  if (Number.isFinite(sec)) return sec > 0 ? sec * 1000 : null;
+  const ms = Date.parse(v) - Date.now();
+  return Number.isFinite(ms) && ms > 0 ? ms : null;
 }
 
-async function aggiornaStazioni() {
-  const elenco = (await scaricaStazioni(MNW_TOKEN.value()))
-    .filter((s) => s.codice && s.lat !== null && s.lon !== null);
-  // se nessuna stazione risponde non si sovrascrivono gli ultimi dati validi
-  if (elenco.length === 0) throw new Error("Nessuna stazione letta: verificare token e codici (vedi log)");
-  const mappa = {};
-  for (const s of elenco) mappa[s.codice] = s;
-  // (a) UN documento con tutte le stazioni: 1 scrittura ogni 10 minuti
-  await db.doc("realtime/campania").set({
-    stazioni: mappa, n: elenco.length,
-    aggiornato: FieldValue.serverTimestamp(), fonte: "MeteoNetwork (CC BY 4.0)",
+// Una richiesta a data-realtime; esito: { stato: "ok", dati, limite, rimaste } | { stato: "vuota" } | { stato: "http", codice, retryAfter }
+async function richiestaStazione(codice, headers) {
+  const r = await fetch("https://api.meteonetwork.it/v3/data-realtime/" + codice, {
+    headers, signal: AbortSignal.timeout(TIMEOUT_RICHIESTA_MS),
   });
-  // (b) istantanea oraria per i grafici: un documento per ora, sovrascritto nell'ora
-  const adesso = new Date();
-  const idOra = adesso.toISOString().slice(0, 13);  // es. "2026-11-28T18" (ora UTC)
-  await db.doc("storico/" + idOra).set({
-    stazioni: mappa, ora: Timestamp.fromDate(adesso),
-    scadenza: Timestamp.fromMillis(adesso.getTime() + GIORNI_STORICO * 86400000),
+  const limite = num(r.headers.get("x-ratelimit-limit"));
+  const rimaste = num(r.headers.get("x-ratelimit-remaining"));
+  if (r.status === 204) return { stato: "vuota", limite, rimaste };
+  if (!r.ok) return { stato: "http", codice: r.status, limite, rimaste, retryAfter: leggiRetryAfter(r.headers.get("retry-after")) };
+  const testo = await r.text();
+  const j = testo ? JSON.parse(testo) : null;
+  // Stazione senza dati o con licenza che non ne consente la distribuzione: MeteoNetwork risponde
+  // HTTP 200 con {"error":true,"status_code":204,"message":"No results found or the weather station
+  // license does not allow the distribution of weather data"}
+  if (j && !Array.isArray(j) && j.error) return { stato: "vuota", motivo: j.message, limite, rimaste };
+  const s = Array.isArray(j) ? j[0] : j;            // la risposta è un elenco di un elemento
+  return s ? { stato: "ok", dati: s, limite, rimaste } : { stato: "vuota", limite, rimaste };
+}
+
+// Blocco anti-concorrenza su sistema/stazioni, acquisito in transazione.
+// Restituisce { ok: true, id, cursore, inizioFinestra, indisponibili } oppure { ok: false, motivo }.
+async function acquisisciBlocco(origine, durataMs) {
+  const ref = db.doc(DOC_STATO);
+  const id = origine + "-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+  return db.runTransaction(async (tx) => {
+    const d = await tx.get(ref);
+    const st = d.exists ? d.data() : {};
+    const ora = Date.now();
+    if (st.scadenza && st.scadenza.toMillis() > ora) {
+      return { ok: false, motivo: "aggiornamento stazioni già in corso (" + (st.origine || "?") +
+        ", termina entro le " + st.scadenza.toDate().toISOString().slice(11, 19) + " UTC)" };
+    }
+    tx.set(ref, { id, origine, inizio: Timestamp.fromMillis(ora),
+      scadenza: Timestamp.fromMillis(ora + durataMs) }, { merge: true });
+    return { ok: true, id, cursore: st.cursore || 0,
+      inizioFinestra: st.inizioFinestra ? st.inizioFinestra.toMillis() : 0,
+      indisponibili: st.indisponibili || {} };      // { codice: ms fino a cui non si richiede }
   });
-  logger.info("Stazioni aggiornate: " + elenco.length);
-  return elenco.length;
+}
+
+async function rilasciaBlocco(id, cursore, inizioFinestra, indisponibili) {
+  const ref = db.doc(DOC_STATO);
+  await db.runTransaction(async (tx) => {
+    const d = await tx.get(ref);
+    if (!d.exists || d.data().id !== id) return;   // il blocco è scaduto ed è passato a un altro: non toccarlo
+    tx.update(ref, { scadenza: Timestamp.now(), cursore,
+      inizioFinestra: Timestamp.fromMillis(inizioFinestra || 0), indisponibili });
+  });
+}
+
+// Legge le prossime stazioni consentite dal limite MeteoNetwork, ripartendo da dove si era fermato il giro precedente.
+async function aggiornaStazioni({ origine }) {
+  const elenco = STAZIONI_ELENCO.slice(0, MAX_STAZIONI);
+  if (STAZIONI_ELENCO.length > MAX_STAZIONI) logger.warn("Elenco troppo lungo: lette solo le prime " + MAX_STAZIONI);
+  const blocco = await acquisisciBlocco(origine, DURATA_BLOCCO_MS);
+  if (!blocco.ok) {
+    logger.info("Stazioni (" + origine + ") saltate: " + blocco.motivo);
+    return "saltato: " + blocco.motivo;
+  }
+  let indice = blocco.cursore % elenco.length, tentate = 0, interrotto = null;
+  let cursoreDaSalvare = indice;                     // avanza solo se i dati letti sono stati salvati
+  let inizioFinestra = blocco.inizioFinestra;
+  const lette = {}, scartate = [], erroriHttp = {};
+  // stazioni senza dati via API: escluse fino alla data di ricontrollo (risparmiano richieste)
+  const indisponibili = {};
+  for (const [c, fino] of Object.entries(blocco.indisponibili)) if (fino > Date.now()) indisponibili[c] = fino;
+  const disponibili = elenco.filter((s) => !indisponibili[s.codice]).length;
+  const segnaIndisponibile = (codice, motivo) => {
+    indisponibili[codice] = Date.now() + RIPROVA_INDISPONIBILE_MS;
+    scartate.push(codice + " (" + motivo + ")");
+  };
+  try {
+    // la finestra precedente del limite deve essere terminata
+    const attesa = inizioFinestra + FINESTRA_MS + MARGINE_FINESTRA_MS - Date.now();
+    if (attesa > ATTESA_MAX_INIZIO_MS) {
+      const quando = new Date(Date.now() + attesa).toISOString().slice(11, 19);
+      logger.info("Stazioni (" + origine + ") saltate: limite MeteoNetwork in uso, nuova finestra alle " + quando + " UTC");
+      return "saltato: limite MeteoNetwork (3 richieste ogni 5 minuti) già usato, riprova dopo le " + quando + " UTC";
+    }
+    if (attesa > 0) await pausa(attesa);
+
+    const headers = { Authorization: "Bearer " + MNW_TOKEN.value().trim(), "User-Agent": UA };
+    let consentite = RICHIESTE_PER_FINESTRA;
+    while (tentate < Math.min(consentite, disponibili)) {
+      // salta le stazioni in pausa (non costano richieste)
+      let giri = 0;
+      while (indisponibili[elenco[indice].codice] && giri++ < elenco.length) indice = (indice + 1) % elenco.length;
+      if (indisponibili[elenco[indice].codice]) break;
+      const rif = elenco[indice];
+      if (tentate > 0) await pausa(PAUSA_TRA_RICHIESTE_MS);
+      const istante = Date.now();
+      let esito;
+      try { esito = await richiestaStazione(rif.codice, headers); } catch (e) { esito = { stato: "rete", msg: e.message }; }
+      if (esito.stato === "http" && esito.codice === 429) {
+        if (tentate === 0) inizioFinestra = istante;   // finestra occupata da altri: si riprova fra 5 minuti
+        if (esito.retryAfter && esito.retryAfter <= RETRY_AFTER_MAX_MS) {
+          logger.warn("Stazione " + rif.codice + ": HTTP 429, nuovo tentativo tra " + Math.ceil(esito.retryAfter / 1000) + " s");
+          await pausa(esito.retryAfter);
+          try { esito = await richiestaStazione(rif.codice, headers); } catch (e) { esito = { stato: "rete", msg: e.message }; }
+        }
+        if (esito.stato === "http" && esito.codice === 429) {
+          erroriHttp[rif.codice] = 429;
+          interrotto = "HTTP 429: limite MeteoNetwork raggiunto";
+          break;                                   // la stazione verrà letta per prima al prossimo giro
+        }
+      }
+      if (tentate === 0 && esito.stato !== "rete") inizioFinestra = istante;   // anche un errore HTTP consuma quota
+      if (esito.limite) consentite = esito.limite;   // il server dichiara quante richieste concede
+      if (esito.stato === "ok") {
+        const st = normalizzaStazione(esito.dati, rif);
+        if (st.ora === null && st.t === null) segnaIndisponibile(rif.codice, "nessuna misura");
+        else lette[rif.codice] = { ...st, letto: Date.now() };
+      } else if (esito.stato === "vuota") {
+        segnaIndisponibile(rif.codice, /license/i.test(esito.motivo || "") ? "nessun dato o licenza non distribuibile" : "nessun dato");
+      }
+      else if (esito.stato === "http") { erroriHttp[rif.codice] = esito.codice; scartate.push(rif.codice + " (HTTP " + esito.codice + ")"); }
+      else scartate.push(rif.codice + " (rete: " + esito.msg + ")");
+      tentate++;
+      indice = (indice + 1) % elenco.length;
+      if (esito.rimaste === 0) break;              // il server dice che la finestra è esaurita
+    }
+
+    const nLette = Object.keys(lette).length;
+    const riserva = Object.values(lette).filter((s) => s.coordRiserva).map((s) => s.codice);
+    logger.info("Riepilogo stazioni (" + origine + "): lette " + nLette + " su " + tentate + " tentate" +
+      (riserva.length ? "; coordinate di riserva per " + riserva.join(", ") : "") +
+      (scartate.length ? "; scartate: " + scartate.join(", ") : "") +
+      (Object.keys(erroriHttp).length ? "; errori HTTP: " + JSON.stringify(erroriHttp) : "") +
+      (interrotto ? "; interrotto: " + interrotto : "") +
+      "; in pausa (senza dati via API): " + (Object.keys(indisponibili).sort().join(", ") || "nessuna"));
+    if (nLette === 0) {
+      // nessun dato nuovo: non si sovrascrivono gli ultimi dati validi
+      cursoreDaSalvare = indice;                     // nessun dato da salvare: si passa comunque oltre
+      if (Object.values(erroriHttp).some((c) => c === 401 || c === 403)) {
+        throw new Error("MeteoNetwork rifiuta il token (HTTP 401/403): verificare il secret MNW_TOKEN");
+      }
+      return "nessuna stazione nuova" + (interrotto ? " (" + interrotto + ")" : "");
+    }
+
+    // Unione con i dati già presenti: le stazioni non lette in questo giro conservano l'ultimo valore
+    const precedente = await db.doc("realtime/campania").get();
+    const vecchie = precedente.exists && precedente.data().stazioni ? precedente.data().stazioni : {};
+    const codiciValidi = new Set(elenco.map((s) => s.codice));
+    const mappa = {};
+    for (const [c, s] of Object.entries(vecchie)) {
+      if (codiciValidi.has(c) && !indisponibili[c] && (s.t !== null || s.ora !== null) &&
+          s.letto && Date.now() - s.letto < SCADENZA_DATO_MS) mappa[c] = s;
+    }
+    Object.assign(mappa, lette);
+    const n = Object.keys(mappa).length;
+
+    // (a) UN documento con tutte le stazioni + (b) istantanea oraria per i grafici
+    // (un documento per ora, sovrascritto nell'ora), scritti insieme in un'unica operazione atomica
+    const adesso = new Date();
+    const idOra = adesso.toISOString().slice(0, 13);  // es. "2026-11-28T18" (ora UTC)
+    const scrittura = db.batch();
+    scrittura.set(db.doc("realtime/campania"), {
+      stazioni: mappa, n, lette: nLette,
+      aggiornato: FieldValue.serverTimestamp(), fonte: "MeteoNetwork (CC BY 4.0)",
+    });
+    scrittura.set(db.doc("storico/" + idOra), {
+      stazioni: mappa, ora: Timestamp.fromDate(adesso),
+      scadenza: Timestamp.fromMillis(adesso.getTime() + GIORNI_STORICO * 86400000),
+    });
+    await scrittura.commit();
+    cursoreDaSalvare = indice;
+    logger.info("Stazioni aggiornate: " + nLette + " lette ora, " + n + " in mappa");
+    return nLette + " lette ora, " + n + " in mappa" + (interrotto ? " (" + interrotto + ")" : "");
+  } finally {
+    // il blocco si rilascia solo DOPO il salvataggio: nessun altro giro può sovrascrivere questi dati
+    await rilasciaBlocco(blocco.id, cursoreDaSalvare, inizioFinestra, indisponibili);
+  }
 }
 
 // ---------------- 2. Radar della Protezione Civile ----------------
 async function aggiornaRadar() {
   const r = await fetch("https://radar-api.protezionecivile.it/findLastProductByType?type=VMI", {
     headers: { origin: "https://radar.protezionecivile.it", "User-Agent": UA },
+    signal: AbortSignal.timeout(15000),
   });
   if (!r.ok) throw new Error("Radar DPC HTTP " + r.status);
   const j = await r.json();
@@ -151,7 +319,7 @@ async function aggiornaRadar() {
 async function previsione(lat, lon, modello) {
   const url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon +
     "&hourly=" + VARIABILI + "&models=" + modello + "&forecast_days=10&timezone=Europe%2FRome";
-  const r = await fetch(url, { headers: { "User-Agent": UA } });
+  const r = await fetch(url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(15000) });
   if (!r.ok) throw new Error("Open-Meteo " + modello + " HTTP " + r.status);
   return (await r.json()).hourly;                  // { time: [...], temperature_2m: [...], ... }
 }
@@ -181,8 +349,15 @@ async function prova(nome, fn) {
 
 // ---------------- Funzioni pianificate ----------------
 exports.cronStazioni = onSchedule(
-  { schedule: "every 10 minutes", timeZone: "Europe/Rome", secrets: [MNW_TOKEN], timeoutSeconds: 120 },
-  async () => { await prova("stazioni", aggiornaStazioni); await prova("radar", aggiornaRadar); }
+  {
+    schedule: "every 5 minutes", timeZone: "Europe/Rome", secrets: [MNW_TOKEN],
+    timeoutSeconds: 120, retryCount: 0, maxInstances: 1,
+    cpu: "gcf_gen1", memory: "256MiB",           // lavoro leggero: CPU frazionaria, entro la quota gratuita
+  },
+  async () => {
+    await prova("stazioni", () => aggiornaStazioni({ origine: "cron" }));
+    await prova("radar", aggiornaRadar);
+  }
 );
 
 exports.cronPrevisioni = onSchedule(
@@ -196,7 +371,8 @@ exports.aggiornaOra = onCall({ secrets: [MNW_TOKEN], timeoutSeconds: 300 }, asyn
   const u = await db.doc("utenti/" + req.auth.uid).get();
   if (!u.exists || u.data().ruolo !== "admin") throw new HttpsError("permission-denied", "Solo l'amministratore.");
   return {
-    stazioni: await prova("stazioni", aggiornaStazioni),
+    // Stesso limite del cron (3 richieste ogni 5 minuti): se la finestra è già usata, le stazioni si saltano.
+    stazioni: await prova("stazioni", () => aggiornaStazioni({ origine: "manuale" })),
     radar: await prova("radar", aggiornaRadar),
     previsioni: await prova("previsioni", aggiornaPrevisioni),
   };
