@@ -25,6 +25,13 @@ export function sfumatura(min, max) {
   return "linear-gradient(90deg, " + passi.join(", ") + ")";
 }
 
+// Direzione del vento in gradi → punto cardinale (16 settori), es. 200 → "SSO"
+export function cardinale(gradi) {
+  if (gradi === null || gradi === undefined || Number.isNaN(Number(gradi))) return "";
+  const nomi = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
+  return nomi[Math.round(((Number(gradi) % 360) + 360) % 360 / 22.5) % 16];
+}
+
 export function formatta(valore, dec) {
   return valore === null || valore === undefined ? "–" : Number(valore).toFixed(dec);
 }
@@ -96,20 +103,31 @@ export function finestra(tempi, giorni, adesso = oraRoma()) {
   return { inizio, fine: Math.min(tempi.length, inizio + giorni * 24), ora: tempi.indexOf(adesso) };
 }
 
-// Valori giornalieri di un modello: { "2026-11-30": { max, min, pioggia } }
+// Pioggia di un'ora (mm): pioggia + rovesci; per previsioni salvate prima del 30/11/2026, precipitazione totale
+export function pioggiaOraria(serie, i) {
+  if (!serie) return null;
+  if (serie.rain || serie.showers) {
+    const r = serie.rain ? serie.rain[i] : null, s = serie.showers ? serie.showers[i] : null;
+    return r === null && s === null ? null : (r || 0) + (s || 0);
+  }
+  return serie.precipitation ? serie.precipitation[i] : null;
+}
+
+// Valori giornalieri di un modello: { "2026-11-30": { max, min, pioggia, neve } }
 export function giornaliero(serie) {
   const out = {};
   if (!serie || !serie.time) return out;
   serie.time.forEach((t, i) => {
     const g = t.slice(0, 10);
-    const d = out[g] || (out[g] = { max: null, min: null, pioggia: 0 });
+    const d = out[g] || (out[g] = { max: null, min: null, pioggia: 0, neve: 0 });
     const v = serie.temperature_2m ? serie.temperature_2m[i] : null;
     if (v !== null && v !== undefined) {
       d.max = d.max === null ? v : Math.max(d.max, v);
       d.min = d.min === null ? v : Math.min(d.min, v);
     }
-    const p = serie.precipitation ? serie.precipitation[i] : null;
-    if (p) d.pioggia += p;
+    d.pioggia += pioggiaOraria(serie, i) || 0;
+    const n = serie.snowfall ? serie.snowfall[i] : null;
+    if (n) d.neve += n;
   });
   return out;
 }

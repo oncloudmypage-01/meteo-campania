@@ -9,6 +9,7 @@ import { getFunctions, httpsCallable, connectFunctionsEmulator }
 import { firebaseConfig, REGIONE_FUNZIONI } from "./config.js";
 import { creaMappa, disegnaStazioni, mostraRadar, impostaOraRadar, animaRadar, aggiornaLegenda } from "./mappa.js";
 import { disegnaPrevisione, disegnaStoricoStazione } from "./previsioni.js";
+import { compilaCartaStazione } from "./stazione.js";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -113,9 +114,11 @@ $("btnAnima").onclick = () => {
 };
 
 // ---------------- Storico di una stazione ----------------
+// Carta d'identità della stazione + grafico delle ultime 48 ore
 async function apriStoricoStazione(stazione) {
-  $("titoloStazione").textContent = stazione.nome;
+  compilaCartaStazione(stazione);
   $("pannelloStazione").hidden = false;
+  $("btnChiudiStazione").focus();
   const da = Timestamp.fromMillis(Date.now() - 48 * 3600000);
   const q = query(collection(db, "storico"), where("ora", ">=", da), orderBy("ora"));
   const snap = await getDocs(q);
@@ -123,6 +126,9 @@ async function apriStoricoStazione(stazione) {
   disegnaStoricoStazione(istantanee, stazione);
 }
 $("btnChiudiStazione").onclick = () => { $("pannelloStazione").hidden = true; };
+// chiusura anche toccando lo sfondo scuro o con il tasto Esc
+$("pannelloStazione").onclick = (e) => { if (e.target === $("pannelloStazione")) $("pannelloStazione").hidden = true; };
+$("pannelloStazione").onkeydown = (e) => { if (e.key === "Escape") $("pannelloStazione").hidden = true; };
 
 // ---------------- Previsioni ----------------
 async function caricaElencoLocalita() {

@@ -59,7 +59,7 @@ meteo-campania/
 └── docs/                      frontend statico (GitHub Pages)
     ├── index.html             login, schede Mappa / Previsioni / Info, pannello storico stazione
     ├── style.css
-    ├── manifest.json, sw.js   PWA; CACHE = "meteo-v3" (incrementare a ogni rilascio)
+    ├── manifest.json, sw.js   PWA; CACHE = "meteo-v4" (incrementare a ogni rilascio)
     ├── icone/icon-192.png, icon-512.png
     └── js/ app.js, config.js (firebaseConfig del progetto), mappa.js (Leaflet 1.9.4 + WMS DPC),
             previsioni.js (Chart.js 4.6.2), util.js (funzioni pure)
@@ -89,6 +89,19 @@ Firebase JS SDK lato browser: **13.4.0** da `https://www.gstatic.com/firebasejs/
 - Frontend: un dato è «non recente» dopo 90 minuti (`datoRecente` in `docs/js/util.js`).
 - Previsioni: variabile `temperature_850hPa` aggiunta (30/11/2026). `ecmwf_ifs` la restituisce vuota, quindi per ECMWF
   si fa una chiamata in più a `ecmwf_ifs025` solo per quella variabile, allineata per orario (GFS la fornisce già).
+
+### Versione 1.3 (30/11/2026)
+- Icona «Vesuvio» (proposta A sul canvas, tavola «Icona dell'app»): `docs/icone/icona.svg` è la sorgente; i PNG
+  (192, 512, maskable 512, apple-touch 180) sono generati con Edge senza finestra (`--headless --screenshot`).
+- Radar: piano Leaflet proprio («radar», z-index 350), opacità 0,9 e colori ravvivati (`.strato-radar`); con il radar
+  acceso la cartina passa in grigio (`#mappa.radar-attivo .base-osm`). Il filtro della cartina NON va messo su
+  `.leaflet-tile-pane`, perché sbiadirebbe anche il radar.
+- Previsioni: variabili `rain`, `showers`, `snowfall` (cm). Grafico «Pioggia» = rain + showers (`util.pioggiaOraria`,
+  con ripiego su precipitation per i documenti vecchi); nuovo grafico «Neve fresca» con totale accumulato.
+- Stazione: un tocco sull'etichetta apre la «carta d'identità» (`docs/js/stazione.js`): valori attuali, direzione del
+  vento a parole, quota, coordinate, provincia e regione (campi `prov`, `localita`, `regione` aggiunti dal backend),
+  collegamenti a OpenStreetMap e alla scheda MeteoNetwork, grafico delle ultime 48 ore.
+- `CACHE = "meteo-v4"`.
 
 ### Grafica (versione 1.2, 30/11/2026) — stile «Bollettino»
 - Proposta su canvas: https://claude.ai/artifact/Mo5RKFnSNJXxLbTxNVqPB5 (Mappa, Previsioni, Accesso, Info).

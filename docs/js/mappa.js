@@ -13,14 +13,17 @@ let mappa, stratoStazioni, stratoRadar, timerAnimazione = null;
 
 export function creaMappa(idDiv) {
   mappa = L.map(idDiv).setView([40.85, 14.75], 8);           // centro sulla Campania, zoom regionale
-  // Base OpenStreetMap, con colori attenuati da CSS (.leaflet-tile-pane) perché le etichette risaltino
+  // Base OpenStreetMap, con colori attenuati da CSS (classe .base-osm) perché etichette e radar risaltino
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 18, attribution: "© OpenStreetMap contributors",
+    maxZoom: 18, attribution: "© OpenStreetMap contributors", className: "base-osm",
   }).addTo(mappa);
   stratoStazioni = L.layerGroup().addTo(mappa);
+  // Radar in un piano proprio sopra la cartina: colori pieni e ravvivati da CSS (classe .strato-radar)
+  mappa.createPane("radar").style.zIndex = 350;
   stratoRadar = L.tileLayer.wms("https://radar-geowebcache.protezionecivile.it/service/wms", {
     layers: "radar:vmi", format: "image/png", transparent: true, version: "1.1.1",
-    tiled: true, opacity: 0.6, attribution: "Radar © Dipartimento della Protezione Civile",
+    tiled: true, opacity: 0.9, pane: "radar", className: "strato-radar",
+    attribution: "Radar © Dipartimento della Protezione Civile",
   });
   return mappa;
 }
@@ -38,25 +41,16 @@ export function disegnaStazioni(stazioni, grandezza, alClickGrafico) {
       html: `<span style="background:${colore(v, g.min, g.max)};opacity:${recente ? 1 : 0.45}">${formatta(v, g.dec)}</span>`,
       iconSize: [0, 0],
     });
-    const m = L.marker([s.lat, s.lon], { icon: icona }).addTo(stratoStazioni);
-    m.bindPopup(
-      `<b>${s.nome}</b>${s.quota !== null ? " (" + s.quota + " m)" : ""}<br>` +
-      `Ora dato (UTC): ${s.ora || "–"}${recente ? "" : " <i>(non recente)</i>"}<br>` +
-      `T ${formatta(s.t, 1)} °C · UR ${formatta(s.ur, 0)} % · P ${formatta(s.p, 1)} hPa<br>` +
-      `Vento ${formatta(s.vento, 0)} km/h (raffica ${formatta(s.raffica, 0)}) da ${formatta(s.dir, 0)}°<br>` +
-      `Pioggia oggi ${formatta(s.pioggia, 1)} mm<br>` +
-      `<button class="btnGrafico" data-codice="${s.codice}">Grafico delle ultime 48 ore</button>`
-    );
-    m.on("popupopen", (e) => {
-      const b = e.popup.getElement().querySelector(".btnGrafico");
-      if (b) b.onclick = () => alClickGrafico(s);
-    });
+    // un tocco sull'etichetta apre la carta d'identità della stazione
+    const m = L.marker([s.lat, s.lon], { icon: icona, title: s.nome, alt: s.nome, keyboard: true }).addTo(stratoStazioni);
+    m.on("click", () => alClickGrafico(s));
   }
 }
 
 // Radar: acceso/spento
 export function mostraRadar(attivo) {
   if (attivo) stratoRadar.addTo(mappa); else { fermaAnimazione(); mappa.removeLayer(stratoRadar); }
+  mappa.getContainer().classList.toggle("radar-attivo", attivo);   // cartina in grigio: le echi risaltano
 }
 
 // Imposta un istante preciso (formato ISO, es. 2026-11-28T18:15:00.000Z)

@@ -1,5 +1,5 @@
 // previsioni.js — grafici di confronto ECMWF / GFS con Chart.js (stile «Bollettino»)
-import { serieAllineate, serieStazione, eNotte, finestra, nomeGiorno, giornaliero, massimo, minimo, somma, oraRoma } from "./util.js";
+import { serieAllineate, serieStazione, eNotte, finestra, nomeGiorno, giornaliero, massimo, minimo, somma, oraRoma, pioggiaOraria } from "./util.js";
 
 const COLORI = { ecmwf: "#1F5FA8", gfs: "#D9622B" };
 const NOTTE = "#E4E9F0", SEPARATORE = "#8D9AAB", ORA = "#0F1B2D", SOTTOZERO = "rgba(186, 214, 247, 0.55)";
@@ -109,7 +109,10 @@ export function disegnaPrevisione(doc, giorni = 3) {
   const f = finestra(tempi, giorni, adesso);
   const t = tempi.slice(f.inizio, f.fine);
   const taglia = (s) => ({ ecmwf: s.ecmwf.slice(f.inizio, f.fine), gfs: s.gfs.slice(f.inizio, f.fine) });
-  const serie = (v) => taglia(serieAllineate(doc.ecmwf, doc.gfs, v));
+  // pioggia oraria (pioggia + rovesci) aggiunta a ciascun modello come serie "_pioggia"
+  const conPioggia = (m) => (m && m.time ? { ...m, _pioggia: m.time.map((_, i) => pioggiaOraria(m, i)) } : m);
+  const ec = conPioggia(doc.ecmwf), gf = conPioggia(doc.gfs);
+  const serie = (v) => taglia(serieAllineate(ec, gf, v));
 
   // asse dei tempi comune: nome del giorno a mezzogiorno, separatori a mezzanotte
   const asse = {
@@ -144,7 +147,8 @@ export function disegnaPrevisione(doc, giorni = 3) {
       const [nome, num] = nomeGiorno(g);
       el.innerHTML = `<span class="g">${g === oggi ? "oggi" : nome + " " + num}</span>` +
         `<span class="max">${gradi(d.max)}</span><span class="min">${gradi(d.min)}</span>` +
-        `<span class="mm">${d.pioggia >= 0.5 ? numero(d.pioggia) + " mm" : "—"}</span>`;
+        `<span class="mm">${d.pioggia >= 0.5 ? numero(d.pioggia) + " mm" : "—"}</span>` +
+        (d.neve >= 0.5 ? `<span class="neve">neve ${numero(d.neve)} cm</span>` : "");
       strip.appendChild(el);
     });
   }
@@ -166,15 +170,33 @@ export function disegnaPrevisione(doc, giorni = 3) {
     ? "Minima nel periodo: " + gradi(minimo(t850.ecmwf)) + " (ECMWF) · " + gradi(minimo(t850.gfs)) + " (GFS)."
     : "Dato in arrivo con il prossimo aggiornamento delle previsioni (ogni 3 ore).");
 
-  // ---- 3. precipitazione ----
-  const pr = serie("precipitation");
+  // ---- 3. pioggia (pioggia + rovesci) ----
+  const pr = serie("_pioggia");
   nuovoGrafico("gPioggia", { type: "bar", options: opzioni(asse, "mm/h", { y: { beginAtZero: true, suggestedMax: 2 } }),
     data: { labels: etichette, datasets: [
       { label: "ECMWF", data: pr.ecmwf, backgroundColor: COLORI.ecmwf, barPercentage: 1, categoryPercentage: 0.9, borderRadius: 1 },
       { label: "GFS", data: pr.gfs, backgroundColor: COLORI.gfs, barPercentage: 1, categoryPercentage: 0.9, borderRadius: 1 }] } });
   scrivi("sPioggia", "Totale in " + giorni + " giorni: " + numero(somma(pr.ecmwf)) + " mm (ECMWF) · " + numero(somma(pr.gfs)) + " mm (GFS)");
 
-  // ---- 4. vento e raffiche ----
+  // ---- 4. neve fresca (cm): barre orarie e linea dell'accumulo ----
+  const ne = serie("snowfall");
+  const cNeve = ne.ecmwf.some((v) => v !== null) || ne.gfs.some((v) => v !== null);
+  const cumulata = (v) => { let t = 0; return v.map((x) => (t += x || 0)); };
+  const totNeve = Math.max(somma(ne.ecmwf), somma(ne.gfs));
+  const opzNeve = opzioni(asse, "cm", { y: { beginAtZero: true, suggestedMax: 1 } });
+  opzNeve.scales.y2 = { position: "right", beginAtZero: true, suggestedMax: Math.max(2, Math.ceil(totNeve)),
+    grid: { drawOnChartArea: false }, border: { display: false }, ticks: { maxTicksLimit: 4, padding: 2 } };
+  nuovoGrafico("gNeve", { type: "bar", options: opzNeve,
+    data: { labels: etichette, datasets: [
+      { label: "ECMWF", data: ne.ecmwf, backgroundColor: COLORI.ecmwf, barPercentage: 1, categoryPercentage: 0.9, borderRadius: 1 },
+      { label: "GFS", data: ne.gfs, backgroundColor: COLORI.gfs, barPercentage: 1, categoryPercentage: 0.9, borderRadius: 1 },
+      { ...linea("ECMWF totale", cumulata(ne.ecmwf), COLORI.ecmwf), type: "line", yAxisID: "y2", tension: 0 },
+      { ...linea("GFS totale", cumulata(ne.gfs), COLORI.gfs), type: "line", yAxisID: "y2", tension: 0 }] } });
+  scrivi("sNeve", !cNeve ? "Dato in arrivo con il prossimo aggiornamento delle previsioni (ogni 3 ore)."
+    : totNeve < 0.1 ? "Nessuna nevicata prevista in " + giorni + " giorni."
+    : "Totale in " + giorni + " giorni: " + numero(somma(ne.ecmwf), 1) + " cm (ECMWF) · " + numero(somma(ne.gfs), 1) + " cm (GFS)");
+
+  // ---- 5. vento e raffiche ----
   const ve = serie("wind_speed_10m"), ra = serie("wind_gusts_10m");
   nuovoGrafico("gVento", { type: "line", options: opzioni(asse, "km/h", { y: { beginAtZero: true } }),
     data: { labels: etichette, datasets: [
@@ -182,7 +204,7 @@ export function disegnaPrevisione(doc, giorni = 3) {
       linea("ECMWF raffica", ra.ecmwf, COLORI.ecmwf, true), linea("GFS raffica", ra.gfs, COLORI.gfs, true)] } });
   scrivi("sVento", "Raffica massima: " + numero(massimo(ra.ecmwf)) + " km/h (ECMWF) · " + numero(massimo(ra.gfs)) + " km/h (GFS)");
 
-  // ---- 5. pressione ----
+  // ---- 6. pressione ----
   const pa = serie("pressure_msl");
   nuovoGrafico("gPress", { type: "line", options: opzioni(asse, "hPa"),
     data: { labels: etichette, datasets: [linea("ECMWF", pa.ecmwf, COLORI.ecmwf), linea("GFS", pa.gfs, COLORI.gfs)] } });
@@ -200,7 +222,9 @@ export function disegnaStoricoStazione(istantanee, stazione) {
   const ur = serieStazione(istantanee, stazione.codice, "ur");
   const titoli = t.map((p) => new Date(p.x).toLocaleString("it-IT", { weekday: "short", day: "2-digit", hour: "2-digit", minute: "2-digit" }));
   const asse = {
-    etichette: t.map((p, i) => (i % 6 === 0 ? new Date(p.x).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) : "")),
+    // un'etichetta ogni 12 punti circa (le istantanee sono orarie): giorno e ora su due righe
+    etichette: t.map((p, i) => (i % 12 === 0 ? [new Date(p.x).toLocaleDateString("it-IT", { weekday: "short", day: "numeric" }),
+      new Date(p.x).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })] : "")),
     titoli, notti: [], separatori: [], ora: -1,
   };
   const opz = opzioni(asse, "");

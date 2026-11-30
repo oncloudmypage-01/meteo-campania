@@ -1,7 +1,8 @@
 // sw.js — service worker: rete prima, cache solo senza connessione
-const CACHE = "meteo-v3";                    // incrementare a ogni rilascio (meteo-v2, v3...)
+const CACHE = "meteo-v4";                    // incrementare a ogni rilascio (meteo-v2, v3...)
 const FILES = ["./", "index.html", "style.css", "manifest.json",
-               "js/app.js", "js/config.js", "js/mappa.js", "js/previsioni.js", "js/util.js"];
+               "js/app.js", "js/config.js", "js/mappa.js", "js/previsioni.js", "js/util.js", "js/stazione.js",
+               "icone/icona.svg", "icone/icon-192.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)));

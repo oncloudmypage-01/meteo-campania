@@ -6,7 +6,9 @@
   <title>Meteo Campania</title>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#1F3A5F">
-  <link rel="apple-touch-icon" href="icone/icon-192.png">
+  <link rel="apple-touch-icon" href="icone/apple-touch-icon.png">
+  <link rel="icon" href="icone/icona.svg" type="image/svg+xml">
+  <link rel="icon" href="icone/icon-192.png" type="image/png" sizes="192x192">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Meteo">
@@ -32,7 +34,7 @@
   <div id="caricamento">Meteo Campania</div>
 
   <header>
-    <svg class="icona" style="width:26px;height:26px"><use href="#i-nuvola"/></svg>
+    <img class="logo-testata" src="icone/icona.svg" alt="" width="34" height="34">
     <div class="titolo">
       <h1>Meteo Campania</h1>
       <span id="statoDati"></span>
@@ -43,7 +45,7 @@
   <!-- 1. ACCESSO -->
   <section id="accesso" hidden>
     <div class="marchio">
-      <div class="logo"><svg class="icona"><use href="#i-nuvola"/></svg></div>
+      <img class="logo" src="icone/icona.svg" alt="" width="84" height="84">
       <h1>Meteo Campania</h1>
       <p>Stazioni, radar e previsioni<br>in un solo posto</p>
     </div>
@@ -134,9 +136,15 @@
         </section>
 
         <section class="carta grafico-carta">
-          <h2>Precipitazione <small>mm/h</small></h2>
+          <h2>Pioggia <small>mm/h</small></h2>
           <p id="sPioggia"></p>
           <div class="grafico"><canvas id="gPioggia"></canvas></div>
+        </section>
+
+        <section class="carta grafico-carta">
+          <h2>Neve fresca <small>cm/h</small> <span class="nuovo">NUOVO</span></h2>
+          <p>Barre: neve oraria (scala a sinistra) · linea: totale accumulato (scala a destra). <span id="sNeve"></span></p>
+          <div class="grafico"><canvas id="gNeve"></canvas></div>
         </section>
 
         <section class="carta grafico-carta">
@@ -173,7 +181,7 @@
             <p class="piccolo">Le stazioni si aggiornano da sole ogni 5 minuti (limite MeteoNetwork: 3 richieste ogni 5 minuti).</p>
           </div>
         </div>
-        <p class="versione">Uso esclusivamente personale e non commerciale · Versione 1.2</p>
+        <p class="versione">Uso esclusivamente personale e non commerciale · Versione 1.3</p>
       </div>
     </section>
 
@@ -181,8 +189,17 @@
     <div id="pannelloStazione" hidden>
       <div class="pannello" role="dialog" aria-modal="true" aria-labelledby="titoloStazione">
         <button id="btnChiudiStazione" class="chiudi" aria-label="Chiudi"><svg class="icona"><use href="#i-chiudi"/></svg></button>
-        <h3 id="titoloStazione"></h3>
+        <div class="carta-id">
+          <span class="occhiello">Carta d'identità della stazione</span>
+          <h3 id="titoloStazione"></h3>
+          <span id="sottotitoloStazione" class="sottotitolo"></span>
+          <span id="statoStazione" class="stato"></span>
+        </div>
+        <div class="valori-stazione" id="valoriStazione"></div>
+        <dl class="scheda-tecnica" id="schedaStazione"></dl>
+        <h4 class="sezione-pannello">Ultime 48 ore</h4>
         <div class="grafico"><canvas id="gStazione"></canvas></div>
+        <a id="linkStazione" class="link-esterno" target="_blank" rel="noopener">Apri la scheda completa su MeteoNetwork</a>
       </div>
     </div>
 
