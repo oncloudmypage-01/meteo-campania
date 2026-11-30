@@ -58,12 +58,37 @@ const STAZIONI_ELENCO = [
   { codice: "cmp075", nome: "Padula (Vallo di Diano)", lat: 40.3522, lon: 15.6179 },
   { codice: "cmp074", nome: "Roscigno", lat: 40.3992, lon: 15.3473 },
   { codice: "cmp109", nome: "Torre Orsaia", lat: 40.1319, lon: 15.4586 },
+  // Riserve Campania (aggiunte il 30/11/2026; coordinate dall'elenco stazioni di meteonetwork.eu)
+  { codice: "cmp121", nome: "Rocca d'Evandro", lat: 41.4247, lon: 13.8803 },
+  { codice: "cmp150", nome: "Letino", lat: 41.4539, lon: 14.2531 },
+  { codice: "cmp096", nome: "Fisciano (Oasi di Frassineto)", lat: 40.7613, lon: 14.8340 },
+  { codice: "cmp078", nome: "Altavilla Silentina", lat: 40.5283, lon: 15.1303 },
+  { codice: "cmp116", nome: "Postiglione", lat: 40.5619, lon: 15.2369 },
+  { codice: "cmp117", nome: "Montesano sulla Marcellana", lat: 40.2556, lon: 15.6603 },
+  { codice: "cmp151", nome: "Sanza", lat: 40.2442, lon: 15.5533 },
+  { codice: "cmp155", nome: "San Mauro La Bruca", lat: 40.1281, lon: 15.2886 },
+  { codice: "cmp180", nome: "Auletta", lat: 40.5493, lon: 15.4359 },
+  { codice: "cmp182", nome: "Sicignano degli Alburni (Castelluccio)", lat: 40.5797, lon: 15.3361 },
+  { codice: "cmp189", nome: "Eboli (Persano Sele)", lat: 40.5383, lon: 15.0309 },
+  { codice: "cmp294", nome: "Palomonte", lat: 40.6602, lon: 15.2860 },
+  // Molise (aggiunte il 30/11/2026; coordinate dall'elenco stazioni di meteonetwork.eu)
+  { codice: "mls001", nome: "Campobasso Nord", lat: 41.5700, lon: 14.6800 },
+  { codice: "mls072", nome: "Isernia (San Leucio)", lat: 41.5970, lon: 14.2434 },
+  { codice: "mls017", nome: "Termoli Porto", lat: 42.0062, lon: 15.0010 },
+  { codice: "mls026", nome: "Agnone", lat: 41.8062, lon: 14.3668 },
+  { codice: "mls012", nome: "Capracotta", lat: 41.8343, lon: 14.2656 },
+  { codice: "mls065", nome: "Bojano (Loc. Massari)", lat: 41.5018, lon: 14.5021 },
+  { codice: "mls006", nome: "Campitello Matese", lat: 41.4633, lon: 14.3954 },
+  { codice: "mls011", nome: "Colletorto", lat: 41.6625, lon: 14.9688 },
+  { codice: "mls039", nome: "Riccia", lat: 41.4864, lon: 14.8363 },
+  { codice: "mls024", nome: "Trivento", lat: 41.7801, lon: 14.5520 },
 ];
 const MAX_STAZIONI = 60;                           // tetto di sicurezza sull'elenco
 // LIMITE REALE MeteoNetwork (token STANDARD), misurato il 29/11/2026 dagli header della risposta:
 // "x-ratelimit-limit: 3" su una finestra di circa 5 minuti (lo swagger indica 5/minuto, ma il server
 // accetta 3 richieste, poi risponde 429 senza Retry-After fino al termine della finestra).
-// Strategia: ogni 5 minuti si leggono 3 stazioni a rotazione → giro completo di 33 stazioni ≈ 55 minuti.
+// Strategia: ogni 5 minuti si leggono 3 stazioni a rotazione; le stazioni senza dati via API restano in pausa
+// per 6 ore, quindi un giro completo dura circa (stazioni disponibili / 3) × 5 minuti.
 const RICHIESTE_PER_FINESTRA = 3;                  // valore di riserva; si usa x-ratelimit-limit se presente
 const FINESTRA_MS = 5 * 60000;
 const MARGINE_FINESTRA_MS = 5000;                  // margine per non partire un attimo prima del rinnovo

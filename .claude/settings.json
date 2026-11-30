@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(npm install *)",
+      "Bash(node --check *)",
+      "Bash(firebase deploy *)",
+      "Bash(firebase functions:log *)",
+      "PowerShell(git add *)",
+      "PowerShell(git commit *)",
+      "PowerShell(git push *)",
+      "PowerShell(npm install *)",
+      "PowerShell(node --check *)",
+      "PowerShell(firebase deploy *)",
+      "PowerShell(firebase functions:log *)"
+    ],
+    "deny": [
+      "Read(/functions/.secret.local)",
+      "Read(//**/token.txt)",
+      "Bash(firebase functions:secrets:access *)",
+      "PowerShell(firebase functions:secrets:access *)"
+    ]
+  }
+}
