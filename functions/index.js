@@ -112,8 +112,11 @@ const LOCALITA_DEFAULT = [
   { id: "montesarchio", nome: "Montesarchio", lat: 41.0636, lon: 14.6400 },
 ];
 const VARIABILI = "temperature_2m,relative_humidity_2m,precipitation,cloud_cover," +
-                  "pressure_msl,wind_speed_10m,wind_gusts_10m,wind_direction_10m";
+                  "pressure_msl,wind_speed_10m,wind_gusts_10m,wind_direction_10m,temperature_850hPa";
 const MODELLI = { ecmwf: "ecmwf_ifs", gfs: "ncep_gfs_seamless" };
+// ecmwf_ifs (alta risoluzione) non fornisce i livelli di pressione: la temperatura a 850 hPa
+// di ECMWF si prende dal modello ecmwf_ifs025 (0,25°) con una chiamata in più (verificato il 30/11/2026)
+const MODELLO_ECMWF_850 = "ecmwf_ifs025";
 
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 const num = (v) => (v === null || v === undefined || v === "" || isNaN(Number(v)) ? null : Number(v));
@@ -341,9 +344,9 @@ async function aggiornaRadar() {
 }
 
 // ---------------- 3. Previsioni Open-Meteo ----------------
-async function previsione(lat, lon, modello) {
+async function previsione(lat, lon, modello, variabili = VARIABILI) {
   const url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon +
-    "&hourly=" + VARIABILI + "&models=" + modello + "&forecast_days=10&timezone=Europe%2FRome";
+    "&hourly=" + variabili + "&models=" + modello + "&forecast_days=10&timezone=Europe%2FRome";
   const r = await fetch(url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(15000) });
   if (!r.ok) throw new Error("Open-Meteo " + modello + " HTTP " + r.status);
   return (await r.json()).hourly;                  // { time: [...], temperature_2m: [...], ... }
@@ -356,6 +359,18 @@ async function aggiornaPrevisioni() {
     const dati = {};
     for (const [nome, id] of Object.entries(MODELLI)) {
       dati[nome] = await previsione(loc.lat, loc.lon, id);
+      await pausa(300);
+    }
+    // T 850 hPa di ECMWF: se manca, la si integra dal modello a 0,25° allineando gli orari
+    const e = dati.ecmwf;
+    if (e && Array.isArray(e.time) && !(e.temperature_850hPa || []).some((v) => v !== null)) {
+      try {
+        const q = await previsione(loc.lat, loc.lon, MODELLO_ECMWF_850, "temperature_850hPa");
+        const perOra = new Map((q.time || []).map((t, i) => [t, q.temperature_850hPa[i]]));
+        e.temperature_850hPa = e.time.map((t) => (perOra.has(t) ? perOra.get(t) : null));
+      } catch (err) {
+        logger.warn("T850 ECMWF non disponibile per " + loc.id + ": " + err.message);
+      }
       await pausa(300);
     }
     await db.doc("previsioni/" + loc.id).set({

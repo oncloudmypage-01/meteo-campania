@@ -10,12 +10,19 @@ export const GRANDEZZE = {
   p:       { min: 990, max: 1035, unita: "hPa",  dec: 1, nome: "Pressione" },
 };
 
-// Colore da blu (valori bassi) a rosso (valori alti), interpolando la tonalità HSL
+// Colore da blu (valori bassi) a rosso (valori alti), interpolando la tonalità HSL.
+// Toni chiari: il testo scuro sopra resta sempre leggibile.
 export function colore(valore, min, max) {
   if (valore === null || valore === undefined || Number.isNaN(valore)) return "#cccccc";
   const x = Math.min(1, Math.max(0, (valore - min) / (max - min)));
-  const tonalita = Math.round(240 * (1 - x));       // 240 = blu, 0 = rosso
-  return `hsl(${tonalita}, 85%, 60%)`;
+  const tonalita = Math.round(230 * (1 - x));       // 230 = blu, 0 = rosso
+  return `hsl(${tonalita}, 80%, 72%)`;
+}
+
+// Sfumatura CSS della scala di colore (per la legenda della mappa)
+export function sfumatura(min, max) {
+  const passi = [0, 0.25, 0.5, 0.75, 1].map((f) => colore(min + f * (max - min), min, max) + " " + f * 100 + "%");
+  return "linear-gradient(90deg, " + passi.join(", ") + ")";
 }
 
 export function formatta(valore, dec) {
@@ -40,6 +47,77 @@ export function serieAllineate(ecmwf, gfs, variabile) {
     gfs: tempi.map((t) => (mappaGfs.has(t) ? mappaGfs.get(t) : null)),
   };
 }
+
+// ---------------- Previsioni: finestre, notti, riepiloghi ----------------
+const GIORNI_SETT = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"];
+
+// Ora attuale a Roma nel formato delle previsioni Open-Meteo: "2026-11-30T13:00"
+export function oraRoma(adesso = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23",
+  }).formatToParts(adesso).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:00`;
+}
+
+// "2026-11-30" → ["lun", "30"]
+export function nomeGiorno(data) {
+  const [a, m, g] = data.slice(0, 10).split("-").map(Number);
+  return [GIORNI_SETT[new Date(Date.UTC(a, m - 1, g)).getUTCDay()], String(g)];
+}
+
+// Ora legale in Italia: dall'ultima domenica di marzo all'ultima di ottobre
+function oraLegale(a, m, g) {
+  const ultimaDomenica = (mese) => { const d = new Date(Date.UTC(a, mese, 0)); return d.getUTCDate() - d.getUTCDay(); };
+  if (m < 3 || m > 10) return false;
+  if (m > 3 && m < 10) return true;
+  return m === 3 ? g >= ultimaDomenica(3) : g < ultimaDomenica(10);
+}
+
+// Notte sì/no per un orario locale "AAAA-MM-GGTHH:00" (sorgere e tramonto calcolati per lat/lon)
+export function eNotte(t, lat, lon) {
+  const [a, m, g] = t.slice(0, 10).split("-").map(Number);
+  const ora = Number(t.slice(11, 13)) + 0.5;                    // metà dell'ora
+  const n = Math.round((Date.UTC(a, m - 1, g) - Date.UTC(a, 0, 0)) / 86400000);
+  const rad = Math.PI / 180;
+  const decl = 23.44 * Math.sin(2 * Math.PI * (284 + n) / 365);
+  const cosH = -Math.tan(lat * rad) * Math.tan(decl * rad);
+  const H = Math.acos(Math.min(1, Math.max(-1, cosH))) / rad / 15; // ore dal mezzogiorno solare
+  const B = 2 * Math.PI * (n - 81) / 364;
+  const eqTempo = (9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B)) / 60;
+  const mezzogiorno = 12 + (15 - lon) / 15 - eqTempo + (oraLegale(a, m, g) ? 1 : 0);
+  return ora < mezzogiorno - H || ora > mezzogiorno + H;
+}
+
+// Indici della finestra mostrata: da mezzanotte di oggi per "giorni" giorni
+export function finestra(tempi, giorni, adesso = oraRoma()) {
+  const oggi = adesso.slice(0, 10);
+  let inizio = tempi.findIndex((t) => t.startsWith(oggi));
+  if (inizio < 0) inizio = 0;
+  return { inizio, fine: Math.min(tempi.length, inizio + giorni * 24), ora: tempi.indexOf(adesso) };
+}
+
+// Valori giornalieri di un modello: { "2026-11-30": { max, min, pioggia } }
+export function giornaliero(serie) {
+  const out = {};
+  if (!serie || !serie.time) return out;
+  serie.time.forEach((t, i) => {
+    const g = t.slice(0, 10);
+    const d = out[g] || (out[g] = { max: null, min: null, pioggia: 0 });
+    const v = serie.temperature_2m ? serie.temperature_2m[i] : null;
+    if (v !== null && v !== undefined) {
+      d.max = d.max === null ? v : Math.max(d.max, v);
+      d.min = d.min === null ? v : Math.min(d.min, v);
+    }
+    const p = serie.precipitation ? serie.precipitation[i] : null;
+    if (p) d.pioggia += p;
+  });
+  return out;
+}
+
+// Estremi di un elenco ignorando i valori mancanti
+export function massimo(v) { const x = v.filter((n) => n !== null && n !== undefined); return x.length ? Math.max(...x) : null; }
+export function minimo(v) { const x = v.filter((n) => n !== null && n !== undefined); return x.length ? Math.min(...x) : null; }
+export function somma(v) { return v.reduce((s, n) => s + (n || 0), 0); }
 
 // Serie storica di una stazione a partire dalle istantanee orarie
 export function serieStazione(istantanee, codice, grandezza) {

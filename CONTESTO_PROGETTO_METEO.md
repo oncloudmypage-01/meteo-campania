@@ -58,7 +58,7 @@ meteo-campania/
 └── docs/                      frontend statico (GitHub Pages)
     ├── index.html             login, schede Mappa / Previsioni / Info, pannello storico stazione
     ├── style.css
-    ├── manifest.json, sw.js   PWA; CACHE = "meteo-v2" (incrementare a ogni rilascio)
+    ├── manifest.json, sw.js   PWA; CACHE = "meteo-v3" (incrementare a ogni rilascio)
     ├── icone/icon-192.png, icon-512.png
     └── js/ app.js, config.js (firebaseConfig del progetto), mappa.js (Leaflet 1.9.4 + WMS DPC),
             previsioni.js (Chart.js 4.6.2), util.js (funzioni pure)
@@ -86,6 +86,16 @@ Firebase JS SDK lato browser: **13.4.0** da `https://www.gstatic.com/firebasejs/
 - `realtime/campania` (+ campo `lette`) e `storico/{ora}` scritti insieme in un batch; le stazioni non lette nel giro
   conservano l'ultimo valore (fino a 24 ore). Log «Riepilogo stazioni (…): lette X su Y …; in pausa: …».
 - Frontend: un dato è «non recente» dopo 90 minuti (`datoRecente` in `docs/js/util.js`).
+- Previsioni: variabile `temperature_850hPa` aggiunta (30/11/2026). `ecmwf_ifs` la restituisce vuota, quindi per ECMWF
+  si fa una chiamata in più a `ecmwf_ifs025` solo per quella variabile, allineata per orario (GFS la fornisce già).
+
+### Grafica (versione 1.2, 30/11/2026) — stile «Bollettino»
+- Proposta su canvas: https://claude.ai/artifact/Mo5RKFnSNJXxLbTxNVqPB5 (Mappa, Previsioni, Accesso, Info).
+- Font Inter + Space Grotesk (Google Fonts); blu notte #1F3A5F identità; ECMWF #1F5FA8 (blu), GFS #D9622B (arancio).
+- Mappa: pulsanti della grandezza (`#chipGrandezze`), legenda della scala colori, riquadro radar sovrapposto,
+  base OpenStreetMap con colori attenuati via CSS (CARTO scartato: ora richiede una chiave API).
+- Previsioni: 3/10 giorni, notti ombreggiate (sorgere/tramonto calcolati in `util.eNotte`), separatori dei giorni,
+  linea «ora», riepilogo di oggi, striscia dei giorni, una frase di sintesi per grafico, grafico T 850 hPa con zona sotto zero.
 
 ### Modello dati Firestore
 `realtime/campania`, `storico/{ora}`, `radar/vmi` (`frames`: 12 istanti ISO UTC), `previsioni/{località}`
@@ -97,7 +107,8 @@ Firebase JS SDK lato browser: **13.4.0** da `https://www.gstatic.com/firebasejs/
 - Con le 33 stazioni iniziali solo **11** forniscono dati via API: cmp016, cmp018, cmp059, cmp073, cmp074, cmp075,
   cmp080, cmp087, cmp090, cmp101, cmp306. Le altre 22 rispondono «licenza non distribuibile / nessun dato».
 - Il 30/11 sono state aggiunte 12 riserve Campania e 10 stazioni del Molise (codici `mls…`): esito da verificare nei log.
-- Frontend versione 1.1, `CACHE = "meteo-v2"`.
+- Frontend versione 1.2, `CACHE = "meteo-v3"` (nuova grafica, 30/11/2026).
+- 30/11, ore 12: 21 stazioni sulla mappa (11 iniziali + 4 riserve Campania + 6 Molise); nessun 429.
 
 Da verificare / non confermato:
 - Criterio TTL su `storico.scadenza` creato in console?

@@ -7,7 +7,7 @@ import { getFirestore, doc, getDoc, getDocs, collection, query, where, orderBy, 
 import { getFunctions, httpsCallable, connectFunctionsEmulator }
   from "https://www.gstatic.com/firebasejs/13.4.0/firebase-functions.js";
 import { firebaseConfig, REGIONE_FUNZIONI } from "./config.js";
-import { creaMappa, disegnaStazioni, mostraRadar, impostaOraRadar, animaRadar } from "./mappa.js";
+import { creaMappa, disegnaStazioni, mostraRadar, impostaOraRadar, animaRadar, aggiornaLegenda } from "./mappa.js";
 import { disegnaPrevisione, disegnaStoricoStazione } from "./previsioni.js";
 
 const app = initializeApp(firebaseConfig);
@@ -27,9 +27,13 @@ let ascolti = [];                 // funzioni per interrompere gli ascolti attiv
 let ultimeStazioni = {};
 let framesRadar = [];
 let mappaCreata = false;
+let grandezza = "t";              // grandezza mostrata sulla mappa
+let giorniPrev = 3;               // periodo delle previsioni: 3 o 10 giorni
+let ultimaPrevisione = null;
 
 // ---------------- Accesso ----------------
-$("btnAccedi").onclick = async () => {
+$("formAccesso").onsubmit = async (ev) => {
+  ev.preventDefault();
   $("msgAccesso").textContent = "";
   try { await signInWithEmailAndPassword(auth, $("email").value.trim(), $("password").value); }
   catch (e) { $("msgAccesso").textContent = "Accesso non riuscito (" + e.code + ")"; }
@@ -46,10 +50,12 @@ onAuthStateChanged(auth, async (user) => {
   try {
     ascolti.forEach((stop) => stop()); ascolti = [];
     $("btnEsci").hidden = !user;
+    document.body.classList.toggle("fuori", !user);
     if (!user) { $("accesso").hidden = false; $("app").hidden = true; return; }
     const profilo = await getDoc(doc(db, "utenti", user.uid));
     if (!profilo.exists()) {                       // account non abilitato dall'amministratore
       $("msgAccesso").textContent = "Account non abilitato. Contatta l'amministratore.";
+      document.body.classList.add("fuori");
       await signOut(auth); return;
     }
     $("accesso").hidden = true; $("app").hidden = false;
@@ -65,7 +71,7 @@ onAuthStateChanged(auth, async (user) => {
 
 // ---------------- Avvio dopo l'accesso ----------------
 function avviaApp() {
-  if (!mappaCreata) { creaMappa("mappa"); mappaCreata = true; }
+  if (!mappaCreata) { creaMappa("mappa"); mappaCreata = true; aggiornaLegenda(grandezza); }
 
   // Stazioni in tempo reale: un solo documento con tutte le stazioni
   ascolti.push(onSnapshot(doc(db, "realtime", "campania"), (snap) => {
@@ -73,8 +79,8 @@ function avviaApp() {
     const d = snap.data();
     ultimeStazioni = d.stazioni || {};
     const agg = d.aggiornato ? d.aggiornato.toDate().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) : "–";
-    $("statoDati").textContent = d.n + " stazioni · agg. " + agg;
-    disegnaStazioni(ultimeStazioni, $("selGrandezza").value, apriStoricoStazione);
+    $("statoDati").textContent = d.n + " stazioni · aggiornato alle " + agg;
+    disegnaStazioni(ultimeStazioni, grandezza, apriStoricoStazione);
   }, (err) => { $("statoDati").textContent = "Errore dati: " + err.code; }));
 
   // Fotogrammi del radar
@@ -87,7 +93,15 @@ function avviaApp() {
   caricaElencoLocalita();
 }
 
-$("selGrandezza").onchange = () => disegnaStazioni(ultimeStazioni, $("selGrandezza").value, apriStoricoStazione);
+// Pulsanti della grandezza mostrata sulla mappa
+document.querySelectorAll("#chipGrandezze button").forEach((b) => {
+  b.onclick = () => {
+    grandezza = b.dataset.g;
+    document.querySelectorAll("#chipGrandezze button").forEach((x) => x.classList.toggle("attiva", x === b));
+    aggiornaLegenda(grandezza);
+    disegnaStazioni(ultimeStazioni, grandezza, apriStoricoStazione);
+  };
+});
 $("chkRadar").onchange = () => {
   mostraRadar($("chkRadar").checked);
   if ($("chkRadar").checked && framesRadar.length) impostaOraRadar(framesRadar[framesRadar.length - 1], $("oraRadar"));
@@ -125,8 +139,17 @@ async function mostraPrevisione(id) {
   if (!snap.exists()) return;
   const d = snap.data();
   $("aggPrev").textContent = "Aggiornato: " + (d.aggiornato ? d.aggiornato.toDate().toLocaleString("it-IT") : "–") + " · " + d.fonte;
-  disegnaPrevisione(d);
+  ultimaPrevisione = d;
+  disegnaPrevisione(d, giorniPrev);
 }
+// Periodo: 3 o 10 giorni
+document.querySelectorAll(".segmenti button").forEach((b) => {
+  b.onclick = () => {
+    giorniPrev = Number(b.dataset.giorni);
+    document.querySelectorAll(".segmenti button").forEach((x) => x.classList.toggle("attiva", x === b));
+    if (ultimaPrevisione) disegnaPrevisione(ultimaPrevisione, giorniPrev);
+  };
+});
 $("selLocalita").onchange = () => mostraPrevisione($("selLocalita").value);
 
 // ---------------- Schede ----------------
@@ -140,13 +163,33 @@ document.querySelectorAll("nav button").forEach((b) => {
 
 // ---------------- Amministrazione ----------------
 $("btnAggiorna").onclick = async () => {
-  $("btnAggiorna").disabled = true; $("esitoAggiorna").textContent = "Aggiornamento in corso…";
+  $("btnAggiorna").disabled = true;
+  mostraEsito({ stato: "Aggiornamento in corso…" });
   try {
     const r = await httpsCallable(funzioni, "aggiornaOra")();
-    $("esitoAggiorna").textContent = JSON.stringify(r.data, null, 2);
+    mostraEsito(r.data);
     caricaElencoLocalita();
-  } catch (e) { $("esitoAggiorna").textContent = "Errore: " + e.message; }
+  } catch (e) { mostraEsito({ errore: "Errore: " + e.message }); }
   finally { $("btnAggiorna").disabled = false; }
 };
+
+// Esito dell'aggiornamento manuale: una casella per ciascuna fonte
+function mostraEsito(dati) {
+  const box = $("esitoAggiorna");
+  box.innerHTML = "";
+  const nomi = { stazioni: "Stazioni", radar: "Radar", previsioni: "Previsioni", errore: "Esito", stato: "Esito" };
+  for (const [chiave, valore] of Object.entries(dati || {})) {
+    const testo = typeof valore === "number"
+      ? (chiave === "radar" ? valore + " istanti" : chiave === "previsioni" ? valore + " località" : String(valore))
+      : String(valore);
+    const el = document.createElement("div");
+    const problema = /errore|saltato|nessun/i.test(testo);
+    el.className = "esito" + (problema ? " attenzione" : "") + (testo.length > 40 || chiave === "stato" ? " messaggio" : "");
+    const titolo = document.createElement("small"); titolo.textContent = nomi[chiave] || chiave;
+    const corpo = document.createElement("span"); corpo.textContent = testo;
+    el.append(titolo, corpo);
+    box.appendChild(el);
+  }
+}
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
