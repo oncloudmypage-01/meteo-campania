@@ -51,6 +51,7 @@ meteo-campania/
 ├── .firebaserc                default: meteo-campania
 ├── firestore.rules            accesso solo a utenti con documento in utenti/{uid}; dati meteo scrivibili solo dalle Functions
 ├── firestore.indexes.json
+├── test-regole/               test automatici di firestore.rules (npm --prefix test-regole test)
 ├── functions/
 │   ├── index.js               backend (vedi sotto)
 │   ├── package.json           engines node 24; firebase-admin ^13.6.0; firebase-functions ^7.0.0
@@ -126,6 +127,13 @@ Una «versione 1.1» alternativa preparata in chat (pausa 1,1 s, 429 con attesa 
 **non è stata pubblicata** perché avrebbe ripresentato il problema 1.
 
 ## 6. Prossimi passi
+
+**Test delle regole di sicurezza** (cartella `test-regole/`, 14 casi, solo emulatore con progetto fittizio
+`demo-meteo-regole`, nessun dato reale): prima volta `npm --prefix test-regole install`, poi a ogni modifica di
+`firestore.rules` eseguire `npm --prefix test-regole test` (tutti devono risultare ✔). Esito al 30/11/2026: 14/14.
+Controlli consigliati in console (da fare dall'utente): disattivare la creazione autonoma di account
+(Authentication → Impostazioni → Azioni utente), limitare la chiave API del browser ai referrer
+`https://oncloudmypage-01.github.io/*`, verificare i domini autorizzati, avviso di budget 5 €/mese.
 
 1. Dopo un giro completo, leggere nei log l'elenco «in pausa» e togliere da `STAZIONI_ELENCO` le stazioni che restano
    senza dati, per accorciare il giro.

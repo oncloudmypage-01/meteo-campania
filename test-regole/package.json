@@ -1,0 +1,13 @@
+{
+  "name": "test-regole",
+  "private": true,
+  "description": "Test automatici delle regole di sicurezza Firestore (emulatore, nessun dato reale)",
+  "type": "module",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project demo-meteo-regole \"node --test --test-reporter=spec regole.test.js\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "firebase": "^11.10.0"
+  }
+}
