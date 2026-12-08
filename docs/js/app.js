@@ -131,23 +131,132 @@ $("pannelloStazione").onclick = (e) => { if (e.target === $("pannelloStazione"))
 $("pannelloStazione").onkeydown = (e) => { if (e.key === "Escape") $("pannelloStazione").hidden = true; };
 
 // ---------------- Previsioni ----------------
-async function caricaElencoLocalita() {
-  const snap = await getDocs(collection(db, "previsioni"));
+// Località fisse: documenti previsioni/{id} (aggiornati ogni 3 ore dalle funzioni).
+// Località cercate: calcolate al momento dalla funzione previsioneLocalita; le ultime 6 restano
+// nel menu su questo dispositivo (localStorage, solo come comodità).
+let localitaFisse = [];
+const CHIAVE_RECENTI = "italmeteo-localita-recenti";
+// L'elenco vive in memoria (recentiMem) e, quando possibile, anche nel browser: se il browser non
+// permette di salvare (es. navigazione privata) il menu resta comunque coerente durante la sessione.
+let recentiMem = null;
+function leggiRecenti() {
+  if (recentiMem) return recentiMem;
+  try { const v = JSON.parse(localStorage.getItem(CHIAVE_RECENTI) || "[]"); recentiMem = Array.isArray(v) ? v : []; }
+  catch { recentiMem = []; }
+  return recentiMem;
+}
+function salvaRecente(loc) {
+  recentiMem = [loc, ...leggiRecenti().filter((x) => !(Math.abs(x.lat - loc.lat) < 1e-4 && Math.abs(x.lon - loc.lon) < 1e-4))].slice(0, 6);
+  try { localStorage.setItem(CHIAVE_RECENTI, JSON.stringify(recentiMem)); } catch { /* resta solo in memoria */ }
+}
+
+function riempiMenuLocalita(selezionata) {
   const sel = $("selLocalita");
   sel.innerHTML = "";
-  snap.docs.sort((a, b) => a.data().nome.localeCompare(b.data().nome)).forEach((d) => {
-    const o = document.createElement("option"); o.value = d.id; o.textContent = d.data().nome; sel.appendChild(o);
-  });
-  if (sel.options.length) mostraPrevisione(sel.value);
+  const gruppo = (titolo) => { const g = document.createElement("optgroup"); g.label = titolo; sel.appendChild(g); return g; };
+  const opzione = (g, valore, testo) => { const o = document.createElement("option"); o.value = valore; o.textContent = testo; g.appendChild(o); };
+  if (localitaFisse.length) {
+    const g = gruppo("Aggiornate ogni 3 ore");
+    localitaFisse.forEach((l) => opzione(g, "f:" + l.id, l.nome));
+  }
+  const recenti = leggiRecenti();
+  if (recenti.length) {
+    const g = gruppo("Cercate di recente");
+    recenti.forEach((l, i) => opzione(g, "r:" + i, l.nome + (l.zona ? " · " + l.zona.split(",")[0] : "")));
+  }
+  if (selezionata) sel.value = selezionata;
 }
+
+async function caricaElencoLocalita() {
+  const snap = await getDocs(collection(db, "previsioni"));
+  localitaFisse = snap.docs.map((d) => ({ id: d.id, nome: d.data().nome })).sort((a, b) => a.nome.localeCompare(b.nome));
+  riempiMenuLocalita();
+  if ($("selLocalita").options.length) scegliLocalita($("selLocalita").value);
+}
+
+function scegliLocalita(valore) {
+  if (valore.startsWith("f:")) return mostraPrevisione(valore.slice(2));
+  const loc = leggiRecenti()[Number(valore.slice(2))];
+  if (loc) return mostraPrevisioneLibera(loc);
+}
+
+// Ogni richiesta di previsione riceve un numero: si disegna solo la risposta dell'ultima richiesta,
+// così una risposta lenta non sovrascrive la località scelta dopo.
+let richiestaPrev = 0;
+
 async function mostraPrevisione(id) {
+  const mia = ++richiestaPrev;
   const snap = await getDoc(doc(db, "previsioni", id));
-  if (!snap.exists()) return;
+  if (mia !== richiestaPrev || !snap.exists()) return;
   const d = snap.data();
   $("aggPrev").textContent = "Aggiornato: " + (d.aggiornato ? d.aggiornato.toDate().toLocaleString("it-IT") : "–") + " · " + d.fonte;
   ultimaPrevisione = d;
   disegnaPrevisione(d, giorniPrev);
 }
+
+// Previsione calcolata al momento per una località qualsiasi
+async function mostraPrevisioneLibera(loc) {
+  const stato = $("statoCerca");
+  stato.classList.remove("errore-cerca");
+  stato.textContent = "Calcolo la previsione per " + loc.nome + "…";
+  const mia = ++richiestaPrev;
+  try {
+    const r = await httpsCallable(funzioni, "previsioneLocalita")({ lat: loc.lat, lon: loc.lon, nome: loc.nome });
+    if (mia !== richiestaPrev) return;             // nel frattempo è stata scelta un'altra località
+    const d = r.data;
+    stato.textContent = "";
+    $("aggPrev").textContent = "Calcolata alle " + new Date(d.aggiornatoIso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) +
+      " per " + d.nome + (loc.zona ? " (" + loc.zona + ")" : "") + " · " + d.fonte;
+    ultimaPrevisione = d;
+    disegnaPrevisione(d, giorniPrev);
+  } catch (e) {
+    if (mia !== richiestaPrev) return;
+    stato.classList.add("errore-cerca");
+    stato.textContent = "Previsione non disponibile: " + e.message;
+  }
+}
+
+// Ricerca per nome (geocodifica Open-Meteo tramite la funzione cercaLocalita)
+$("formCerca").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const nome = $("cercaLocalita").value.trim();
+  const stato = $("statoCerca"), lista = $("risultatiCerca");
+  stato.classList.remove("errore-cerca");
+  lista.hidden = true; lista.innerHTML = "";
+  if (nome.length < 2) { stato.textContent = "Scrivi almeno 2 lettere."; return; }
+  stato.textContent = "Cerco «" + nome + "»…";
+  $("btnCerca").disabled = true;
+  try {
+    const r = await httpsCallable(funzioni, "cercaLocalita")({ nome });
+    const risultati = r.data || [];
+    if (!risultati.length) { stato.textContent = "Nessuna località trovata con questo nome."; return; }
+    stato.textContent = "Scegli la località:";
+    risultati.forEach((l) => {
+      const li = document.createElement("li");
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = l.nome;
+      const dett = document.createElement("span");
+      dett.textContent = [l.zona, l.quota !== null && l.quota !== undefined ? Math.round(l.quota) + " m" : null].filter(Boolean).join(" · ");
+      b.appendChild(dett);
+      b.onclick = () => {
+        lista.hidden = true; lista.innerHTML = "";
+        $("cercaLocalita").value = "";
+        salvaRecente(l);
+        riempiMenuLocalita("r:0");
+        mostraPrevisioneLibera(l);
+      };
+      li.appendChild(b);
+      lista.appendChild(li);
+    });
+    lista.hidden = false;
+  } catch (e) {
+    stato.classList.add("errore-cerca");
+    stato.textContent = "Ricerca non riuscita: " + e.message;
+  } finally {
+    $("btnCerca").disabled = false;
+  }
+};
 // Periodo: 3 o 10 giorni
 document.querySelectorAll(".segmenti button").forEach((b) => {
   b.onclick = () => {
@@ -156,7 +265,7 @@ document.querySelectorAll(".segmenti button").forEach((b) => {
     if (ultimaPrevisione) disegnaPrevisione(ultimaPrevisione, giorniPrev);
   };
 });
-$("selLocalita").onchange = () => mostraPrevisione($("selLocalita").value);
+$("selLocalita").onchange = () => scegliLocalita($("selLocalita").value);
 
 // ---------------- Schede ----------------
 document.querySelectorAll("nav button").forEach((b) => {
@@ -198,4 +307,17 @@ function mostraEsito(dati) {
   }
 }
 
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+// ---------------- Service worker e avviso di nuova versione ----------------
+// Quando viene pubblicata una versione nuova (CACHE diverso in sw.js), il nuovo service worker prende
+// il controllo e qui compare l'avviso «È disponibile una nuova versione» con il pulsante Aggiorna.
+if ("serviceWorker" in navigator) {
+  const giaControllata = !!navigator.serviceWorker.controller;   // alla prima installazione niente avviso
+  navigator.serviceWorker.register("sw.js").then((reg) => {
+    // controlla se c'è una versione nuova anche quando si torna sull'app (es. app installata sul telefono)
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
+  }).catch((e) => console.warn("Service worker non registrato:", e));
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (giaControllata) $("avvisoVersione").hidden = false;
+  });
+  $("btnRicarica").onclick = () => location.reload();
+}

@@ -1,4 +1,4 @@
-# Meteo Campania — contesto completo del progetto per Claude Code
+# ItalMeteo (ex Meteo Campania) — contesto completo del progetto per Claude Code
 
 Questo documento riassume l'intera conversazione di progettazione e sviluppo avvenuta in chat con Claude
 (28–29 novembre 2026). Serve a Claude Code per riprendere il lavoro senza perdere decisioni e contesto.
@@ -59,7 +59,7 @@ meteo-campania/
 └── docs/                      frontend statico (GitHub Pages)
     ├── index.html             login, schede Mappa / Previsioni / Info, pannello storico stazione
     ├── style.css
-    ├── manifest.json, sw.js   PWA; CACHE = "meteo-v4" (incrementare a ogni rilascio)
+    ├── manifest.json, sw.js   PWA; CACHE = "meteo-v5" (incrementare a ogni rilascio)
     ├── icone/icon-192.png, icon-512.png
     └── js/ app.js, config.js (firebaseConfig del progetto), mappa.js (Leaflet 1.9.4 + WMS DPC),
             previsioni.js (Chart.js 4.6.2), util.js (funzioni pure)
@@ -89,6 +89,20 @@ Firebase JS SDK lato browser: **13.4.0** da `https://www.gstatic.com/firebasejs/
 - Frontend: un dato è «non recente» dopo 90 minuti (`datoRecente` in `docs/js/util.js`).
 - Previsioni: variabile `temperature_850hPa` aggiunta (30/11/2026). `ecmwf_ifs` la restituisce vuota, quindi per ECMWF
   si fa una chiamata in più a `ecmwf_ifs025` solo per quella variabile, allineata per orario (GFS la fornisce già).
+
+### Versione 1.4 (08/12/2026) — l'app si chiama ora **ItalMeteo**
+- Nome visibile «ItalMeteo» (titolo, intestazione, accesso, manifest). Repository, progetto Firebase e indirizzo
+  GitHub Pages restano `meteo-campania`.
+- User-Agent generico `ItalMeteo-uso-personale/1.4`: nel codice pubblico non c'è più nessun dato personale
+  (scelta dell'utente, 08/12/2026). Un controllo di privacy di Claude Code blocca i file che contengono email.
+- Ricerca di qualunque località nella scheda Previsioni: funzioni `cercaLocalita` (geocodifica Open-Meteo, dati
+  GeoNames CC BY 4.0) e `previsioneLocalita` (ECMWF + GFS al momento, senza scrivere in Firestore), riservate agli
+  utenti abilitati. Le ultime 6 località cercate restano nel menu su quel dispositivo (localStorage).
+  Costo: 1 chiamata per ricerca, 3 per previsione (limite Open-Meteo 10.000/giorno).
+- Carta della stazione: 4 grafici delle 48 ore (temperatura e umidità, vento e raffica, pressione, pioggia).
+- Avviso «È disponibile una nuova versione · Aggiorna» quando cambia `CACHE` in `sw.js` (ora `meteo-v5`).
+- Collaudo end-to-end possibile con emulatori auth+firestore e un piccolo server che esegue le funzioni onCall con
+  `.run()` (l'emulatore delle funzioni non parte senza `functions/.secret.local`, che Claude Code non può toccare).
 
 ### Versione 1.3 (30/11/2026)
 - Icona «Vesuvio» (proposta A sul canvas, tavola «Icona dell'app»): `docs/icone/icona.svg` è la sorgente; i PNG

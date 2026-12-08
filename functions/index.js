@@ -1,5 +1,5 @@
 // =====================================================================
-//  Meteo Campania — backend (Cloud Functions for Firebase, 2a gen.)
+//  ItalMeteo (ex Meteo Campania) — backend (Cloud Functions for Firebase, 2a gen.)
 //  Raccoglie periodicamente: stazioni MeteoNetwork, radar DPC,
 //  previsioni Open-Meteo (ECMWF IFS e NCEP GFS) e le salva in Firestore.
 // =====================================================================
@@ -100,7 +100,7 @@ const DURATA_BLOCCO_MS = 110000;                   // il blocco scade da solo en
 const RIPROVA_INDISPONIBILE_MS = 6 * 3600000;      // stazione senza dati via API: si ricontrolla dopo 6 ore
 const SCADENZA_DATO_MS = 24 * 3600000;             // una stazione non letta da 24 ore esce dalla mappa
 const DOC_STATO = "sistema/stazioni";              // blocco anti-concorrenza, cursore e finestra del limite
-const UA = "MeteoCampania-uso-personale/1.0 (oncloudmypage@gmail.com)";
+const UA = "ItalMeteo-uso-personale/1.4";      // User-Agent generico (nessun dato personale nel codice pubblico)
 const GIORNI_STORICO = 7;                          // dopo 7 giorni lo storico si cancella (TTL)
 
 const LOCALITA_DEFAULT = [
@@ -355,31 +355,37 @@ async function previsione(lat, lon, modello, variabili = VARIABILI) {
   return (await r.json()).hourly;                  // { time: [...], temperature_2m: [...], ... }
 }
 
+// Previsione completa di un punto: ECMWF IFS e GFS, con la T 850 hPa di ECMWF integrata da ecmwf_ifs025
+async function scaricaPrevisione(lat, lon, etichetta) {
+  const dati = {};
+  for (const [nome, id] of Object.entries(MODELLI)) {
+    dati[nome] = await previsione(lat, lon, id);
+    await pausa(300);
+  }
+  const e = dati.ecmwf;
+  if (e && Array.isArray(e.time) && !(e.temperature_850hPa || []).some((v) => v !== null)) {
+    try {
+      const q = await previsione(lat, lon, MODELLO_ECMWF_850, "temperature_850hPa");
+      const perOra = new Map((q.time || []).map((t, i) => [t, q.temperature_850hPa[i]]));
+      e.temperature_850hPa = e.time.map((t) => (perOra.has(t) ? perOra.get(t) : null));
+    } catch (err) {
+      logger.warn("T850 ECMWF non disponibile per " + etichetta + ": " + err.message);
+    }
+  }
+  return dati;
+}
+
+const FONTE_PREVISIONI = "Open-Meteo.com (CC BY 4.0) — modelli ECMWF IFS e NCEP GFS";
+
 async function aggiornaPrevisioni() {
   const cfg = await db.doc("config/localita").get();
   const elenco = cfg.exists && Array.isArray(cfg.data().elenco) ? cfg.data().elenco : LOCALITA_DEFAULT;
   for (const loc of elenco) {
-    const dati = {};
-    for (const [nome, id] of Object.entries(MODELLI)) {
-      dati[nome] = await previsione(loc.lat, loc.lon, id);
-      await pausa(300);
-    }
-    // T 850 hPa di ECMWF: se manca, la si integra dal modello a 0,25° allineando gli orari
-    const e = dati.ecmwf;
-    if (e && Array.isArray(e.time) && !(e.temperature_850hPa || []).some((v) => v !== null)) {
-      try {
-        const q = await previsione(loc.lat, loc.lon, MODELLO_ECMWF_850, "temperature_850hPa");
-        const perOra = new Map((q.time || []).map((t, i) => [t, q.temperature_850hPa[i]]));
-        e.temperature_850hPa = e.time.map((t) => (perOra.has(t) ? perOra.get(t) : null));
-      } catch (err) {
-        logger.warn("T850 ECMWF non disponibile per " + loc.id + ": " + err.message);
-      }
-      await pausa(300);
-    }
+    const dati = await scaricaPrevisione(loc.lat, loc.lon, loc.id);
+    await pausa(300);
     await db.doc("previsioni/" + loc.id).set({
       nome: loc.nome, lat: loc.lat, lon: loc.lon, ...dati,
-      aggiornato: FieldValue.serverTimestamp(),
-      fonte: "Open-Meteo.com (CC BY 4.0) — modelli ECMWF IFS e NCEP GFS",
+      aggiornato: FieldValue.serverTimestamp(), fonte: FONTE_PREVISIONI,
     });
   }
   return elenco.length;
@@ -419,5 +425,64 @@ exports.aggiornaOra = onCall({ secrets: [MNW_TOKEN], timeoutSeconds: 300 }, asyn
     radar: await prova("radar", aggiornaRadar),
     previsioni: await prova("previsioni", aggiornaPrevisioni),
   };
+});
+
+// ---------------- Previsioni per qualunque località (utenti abilitati) ----------------
+// Il browser non chiama Open-Meteo direttamente: passa da queste funzioni, che controllano l'utente.
+// Ogni ricerca costa 1 chiamata di geocodifica; ogni previsione 3 chiamate (limite Open-Meteo: 10.000/giorno).
+async function utenteAbilitato(req) {
+  if (!req.auth) throw new HttpsError("unauthenticated", "Accesso richiesto.");
+  const u = await db.doc("utenti/" + req.auth.uid).get();
+  if (!u.exists) throw new HttpsError("permission-denied", "Account non abilitato.");
+}
+
+// Tetto giornaliero per utente: protegge la quota di Open-Meteo e i costi da usi anomali.
+// Contatori in sistema/uso-{uid} (non leggibile né scrivibile dal browser), azzerati ogni giorno.
+const LIMITI_GIORNALIERI = { ricerche: 200, previsioni: 100 };
+async function contaUso(uid, tipo) {
+  const ref = db.doc("sistema/uso-" + uid);
+  const oggi = new Date().toISOString().slice(0, 10);
+  await db.runTransaction(async (tx) => {
+    const d = await tx.get(ref);
+    const st = d.exists && d.data().giorno === oggi ? d.data() : { giorno: oggi };
+    const n = (st[tipo] || 0) + 1;
+    if (n > LIMITI_GIORNALIERI[tipo]) {
+      throw new HttpsError("resource-exhausted", "Limite giornaliero raggiunto (" + LIMITI_GIORNALIERI[tipo] + " " + tipo + "). Riprova domani.");
+    }
+    tx.set(ref, { ...st, [tipo]: n });
+  });
+}
+
+exports.cercaLocalita = onCall({ timeoutSeconds: 30 }, async (req) => {
+  await utenteAbilitato(req);
+  const nome = String((req.data && req.data.nome) || "").trim();
+  if (nome.length < 2 || nome.length > 80) throw new HttpsError("invalid-argument", "Scrivi da 2 a 80 caratteri.");
+  await contaUso(req.auth.uid, "ricerche");
+  const url = "https://geocoding-api.open-meteo.com/v1/search?count=8&language=it&format=json&name=" + encodeURIComponent(nome);
+  const r = await fetch(url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(10000) });
+  if (!r.ok) throw new HttpsError("unavailable", "Servizio di ricerca non raggiungibile (HTTP " + r.status + ").");
+  const j = await r.json();
+  return (j.results || []).map((x) => ({
+    nome: x.name, lat: x.latitude, lon: x.longitude,
+    zona: [x.admin2, x.admin1, x.country].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(", "),
+    quota: x.elevation ?? null,
+  }));
+});
+
+exports.previsioneLocalita = onCall({ timeoutSeconds: 60 }, async (req) => {
+  await utenteAbilitato(req);
+  const lat = Number(req.data && req.data.lat), lon = Number(req.data && req.data.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+    throw new HttpsError("invalid-argument", "Coordinate non valide.");
+  }
+  const nome = String((req.data && req.data.nome) || "").slice(0, 80) || lat.toFixed(2) + ", " + lon.toFixed(2);
+  await contaUso(req.auth.uid, "previsioni");
+  try {
+    const dati = await scaricaPrevisione(lat, lon, nome);
+    return { nome, lat, lon, ...dati, aggiornatoIso: new Date().toISOString(), fonte: FONTE_PREVISIONI };
+  } catch (e) {
+    logger.warn("previsioneLocalita " + nome + ": " + e.message);
+    throw new HttpsError("unavailable", "Previsione non disponibile in questo momento: " + e.message);
+  }
 });
 

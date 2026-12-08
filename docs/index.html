@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Meteo Campania</title>
+  <title>ItalMeteo</title>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#1F3A5F">
   <link rel="apple-touch-icon" href="icone/apple-touch-icon.png">
@@ -11,7 +11,7 @@
   <link rel="icon" href="icone/icon-192.png" type="image/png" sizes="192x192">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Meteo">
+  <meta name="apple-mobile-web-app-title" content="ItalMeteo">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
@@ -31,12 +31,18 @@
     <symbol id="i-chiudi" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   </svg>
 
-  <div id="caricamento">Meteo Campania</div>
+  <div id="caricamento">ItalMeteo</div>
+
+  <!-- Avviso di nuova versione (compare quando il service worker si aggiorna) -->
+  <div id="avvisoVersione" class="avviso-versione" role="status" hidden>
+    <span>È disponibile una nuova versione di ItalMeteo.</span>
+    <button id="btnRicarica" type="button">Aggiorna</button>
+  </div>
 
   <header>
     <img class="logo-testata" src="icone/icona.svg" alt="" width="34" height="34">
     <div class="titolo">
-      <h1>Meteo Campania</h1>
+      <h1>ItalMeteo</h1>
       <span id="statoDati"></span>
     </div>
     <button id="btnEsci" hidden aria-label="Esci"><svg class="icona" style="width:20px;height:20px"><use href="#i-esci"/></svg></button>
@@ -46,7 +52,7 @@
   <section id="accesso" hidden>
     <div class="marchio">
       <img class="logo" src="icone/icona.svg" alt="" width="84" height="84">
-      <h1>Meteo Campania</h1>
+      <h1>ItalMeteo</h1>
       <p>Stazioni, radar e previsioni<br>in un solo posto</p>
     </div>
     <form id="formAccesso">
@@ -94,6 +100,16 @@
     <!-- Scheda PREVISIONI -->
     <section id="schedaPrevisioni" class="scheda" hidden>
       <div class="contenuto">
+        <form id="formCerca" class="cerca" role="search">
+          <label for="cercaLocalita">Cerca qualunque località</label>
+          <div class="cerca-riga">
+            <input id="cercaLocalita" type="search" placeholder="es. Roccaraso, Bormio, Parigi" autocomplete="off" enterkeyhint="search" maxlength="80">
+            <button type="submit" id="btnCerca">Cerca</button>
+          </div>
+          <p id="statoCerca" class="stato-cerca" aria-live="polite"></p>
+          <ul id="risultatiCerca" class="risultati" hidden></ul>
+        </form>
+
         <div class="comandi">
           <label>Località
             <select id="selLocalita"></select>
@@ -171,6 +187,7 @@
           <div><strong>Stazioni</strong><span><a href="https://www.meteonetwork.it" target="_blank" rel="noopener">MeteoNetwork</a> · licenza CC BY 4.0</span></div>
           <div><strong>Radar</strong><span><a href="https://radar.protezionecivile.it" target="_blank" rel="noopener">Dipartimento della Protezione Civile</a></span></div>
           <div><strong>Previsioni</strong><span><a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0) · modelli ECMWF IFS e NCEP GFS</span></div>
+          <div><strong>Ricerca località</strong><span>Open-Meteo Geocoding · dati <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0)</span></div>
           <div><strong>Cartografia</strong><span>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</span></div>
         </div>
         <div id="pannelloAdmin" hidden>
@@ -181,7 +198,7 @@
             <p class="piccolo">Le stazioni si aggiornano da sole ogni 5 minuti (limite MeteoNetwork: 3 richieste ogni 5 minuti).</p>
           </div>
         </div>
-        <p class="versione">Uso esclusivamente personale e non commerciale · Versione 1.3</p>
+        <p class="versione">Uso esclusivamente personale e non commerciale · Versione 1.4</p>
       </div>
     </section>
 
@@ -198,7 +215,26 @@
         <div class="valori-stazione" id="valoriStazione"></div>
         <dl class="scheda-tecnica" id="schedaStazione"></dl>
         <h4 class="sezione-pannello">Ultime 48 ore</h4>
-        <div class="grafico"><canvas id="gStazione"></canvas></div>
+        <div class="grafico-stazione">
+          <h5>Temperatura e umidità</h5>
+          <p id="nStazioneT" class="nota-vuota"></p>
+          <div class="grafico"><canvas id="gStazione"></canvas></div>
+        </div>
+        <div class="grafico-stazione">
+          <h5>Vento e raffica <small>km/h</small></h5>
+          <p id="nStazioneVento" class="nota-vuota"></p>
+          <div class="grafico"><canvas id="gStazioneVento"></canvas></div>
+        </div>
+        <div class="grafico-stazione">
+          <h5>Pressione al livello del mare <small>hPa</small></h5>
+          <p id="nStazionePress" class="nota-vuota"></p>
+          <div class="grafico"><canvas id="gStazionePress"></canvas></div>
+        </div>
+        <div class="grafico-stazione">
+          <h5>Pioggia <small>barre: intensità · linea: caduta da mezzanotte</small></h5>
+          <p id="nStazionePioggia" class="nota-vuota"></p>
+          <div class="grafico"><canvas id="gStazionePioggia"></canvas></div>
+        </div>
         <a id="linkStazione" class="link-esterno" target="_blank" rel="noopener">Apri la scheda completa su MeteoNetwork</a>
       </div>
     </div>

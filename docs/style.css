@@ -1,4 +1,4 @@
-/* Meteo Campania — stile «Bollettino» (v1.2) */
+/* ItalMeteo — stile «Bollettino» */
 :root {
   --sfondo: #F3F5F8;
   --carta: #FFFFFF;
@@ -99,6 +99,18 @@ nav button.attiva { background: var(--tenue); color: var(--notte); font-weight: 
 .leaflet-popup-content .btnGrafico { margin-top: 8px; width: 100%; min-height: 40px; font-size: 14px; }
 
 /* ---------- previsioni ---------- */
+.cerca { display: flex; flex-direction: column; gap: 6px; }
+.cerca > label { font-size: 13px; }
+.cerca-riga { display: flex; gap: 8px; }
+.cerca-riga input { flex: 1; min-width: 0; }
+.cerca-riga button { min-height: 48px; }
+.stato-cerca { margin: 0 4px; font-size: 13px; color: var(--testo2); }
+.stato-cerca:empty { display: none; }
+.stato-cerca.errore-cerca { color: #B42318; }
+.risultati { list-style: none; margin: 0; padding: 4px; background: var(--carta); border-radius: 14px; box-shadow: 0 6px 20px rgba(15,27,45,.14); display: flex; flex-direction: column; }
+.risultati button { width: 100%; min-height: 52px; padding: 8px 12px; border-radius: 10px; background: transparent; color: var(--inchiostro); text-align: left; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; font-weight: 600; }
+.risultati button:hover, .risultati button:focus-visible { background: var(--tenue); }
+.risultati button span { font-size: 12px; font-weight: 400; color: var(--testo2); }
 .comandi { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
 .comandi label { flex: 1; min-width: 180px; }
 .segmenti { display: flex; height: 48px; padding: 3px; border-radius: 12px; background: #E3E8EF; }
@@ -179,6 +191,12 @@ nav button.attiva { background: var(--tenue); color: var(--notte); font-weight: 
 .scheda-tecnica dt { color: var(--testo2); }
 .scheda-tecnica dd { margin: 0; font-weight: 600; word-break: break-word; }
 .sezione-pannello { margin: 4px 4px 0; font: 700 13px Inter, sans-serif; letter-spacing: 1px; text-transform: uppercase; color: var(--testo2); }
+.grafico-stazione { display: flex; flex-direction: column; gap: 2px; padding: 12px 8px 4px; border: 1px solid var(--linea); border-radius: 14px; }
+.grafico-stazione h5 { margin: 0 4px; font: 700 15px var(--titoli); }
+.grafico-stazione h5 small { font: 500 12px Inter, sans-serif; color: var(--testo2); }
+.grafico-stazione .grafico { height: 190px; }
+.nota-vuota { margin: 0 4px; font-size: 12px; color: #8A5300; }
+.nota-vuota:empty { display: none; }
 .link-esterno { align-self: flex-start; margin: 0 4px; font-size: 14px; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
 @media (max-width: 360px) { .valori-stazione { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .chiudi { position: absolute; right: 12px; top: 12px; width: 44px; padding: 0; background: var(--sfondo); color: var(--inchiostro); display: flex; align-items: center; justify-content: center; }
@@ -187,3 +205,9 @@ nav button.attiva { background: var(--tenue); color: var(--notte); font-weight: 
   #pannelloStazione { align-items: center; }
   .pannello { border-radius: 22px; }
 }
+
+/* ---------- avviso di nuova versione ---------- */
+.avviso-versione { position: fixed; left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 4000; max-width: 520px; margin: 0 auto; display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; background: var(--inchiostro); color: #fff; border-radius: 16px; box-shadow: 0 8px 24px rgba(15,27,45,.3); font-size: 14px; }
+.avviso-versione span { flex: 1; }
+.avviso-versione button { min-height: 40px; background: #fff; color: var(--inchiostro); }
+.avviso-versione button:hover { background: var(--tenue); }

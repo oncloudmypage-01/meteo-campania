@@ -217,23 +217,62 @@ export function disegnaPrevisione(doc, giorni = 3) {
 function scrivi(id, testo) { const el = document.getElementById(id); if (el) el.textContent = testo; }
 
 // Grafico delle ultime 48 ore di una stazione (temperatura e umidità)
+// Grafici delle ultime 48 ore di una stazione: temperatura e umidità, vento e raffica, pressione, pioggia
 export function disegnaStoricoStazione(istantanee, stazione) {
-  const t = serieStazione(istantanee, stazione.codice, "t");
-  const ur = serieStazione(istantanee, stazione.codice, "ur");
-  const titoli = t.map((p) => new Date(p.x).toLocaleString("it-IT", { weekday: "short", day: "2-digit", hour: "2-digit", minute: "2-digit" }));
+  const g = (v) => serieStazione(istantanee, stazione.codice, v).map((p) => p.y);
+  const punti = serieStazione(istantanee, stazione.codice, "t");      // un punto per ogni istantanea oraria
+  const locali = punti.map((p) => oraRoma(new Date(p.x)));
   const asse = {
-    // un'etichetta ogni 12 punti circa (le istantanee sono orarie): giorno e ora su due righe
-    etichette: t.map((p, i) => (i % 12 === 0 ? [new Date(p.x).toLocaleDateString("it-IT", { weekday: "short", day: "numeric" }),
-      new Date(p.x).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })] : "")),
-    titoli, notti: [], separatori: [], ora: -1,
+    // nome del giorno a mezzogiorno, separatori a mezzanotte, notti ombreggiate (come nelle previsioni)
+    etichette: locali.map((x) => (x.slice(11, 13) === "12" ? nomeGiorno(x) : "")),
+    titoli: punti.map((p) => new Date(p.x).toLocaleString("it-IT", { timeZone: "Europe/Rome", weekday: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })),
+    notti: stazione.lat !== null && stazione.lat !== undefined ? locali.map((x) => eNotte(x, stazione.lat, stazione.lon)) : [],
+    separatori: locali.map((x, i) => (i > 0 && x.slice(11, 13) === "00" ? i : -1)).filter((i) => i > 0),
+    ora: -1,
   };
-  const opz = opzioni(asse, "");
-  opz.plugins.legend = { display: true, position: "bottom", labels: { usePointStyle: true, boxHeight: 6 } };
-  opz.plugins.tooltip.callbacks.label = (c) => " " + c.dataset.label + ": " + (c.parsed.y === null ? "–" : c.parsed.y.toFixed(1).replace(".", ","));
-  opz.scales.y.title = { display: true, text: "°C" };
-  opz.scales.y2 = { position: "right", min: 0, max: 100, grid: { drawOnChartArea: false }, border: { display: false }, title: { display: true, text: "%" } };
-  nuovoGrafico("gStazione", { type: "line", options: opz,
-    data: { labels: titoli, datasets: [
-      linea("Temperatura (°C)", t.map((p) => p.y), "#C2410C"),
-      { ...linea("Umidità (%)", ur.map((p) => p.y), COLORI.ecmwf), yAxisID: "y2" }] } });
+  const etichette = asse.titoli;
+  const conDati = (v) => v.some((x) => x !== null && x !== undefined);
+  const nota = (id, ...serie) => scrivi(id, serie.some(conDati) ? "" : "Nessun dato registrato per questa grandezza nelle ultime 48 ore.");
+  // legenda con campioni di linea (piena / tratteggiata), non pallini: si distinguono vento e raffica
+  const legenda = { display: true, position: "bottom", labels: { usePointStyle: false, boxWidth: 22, boxHeight: 3 } };
+
+  // 1. temperatura e umidità (due scale)
+  const t = g("t"), ur = g("ur");
+  const o1 = opzioni(asse, "");
+  o1.plugins.legend = legenda;
+  o1.plugins.tooltip.callbacks.label = (c) => " " + c.dataset.label + ": " + (c.parsed.y === null ? "–" : c.parsed.y.toFixed(1).replace(".", ","));
+  o1.scales.y.title = { display: true, text: "°C" };
+  o1.scales.y2 = { position: "right", min: 0, max: 100, grid: { drawOnChartArea: false }, border: { display: false }, title: { display: true, text: "%" } };
+  nuovoGrafico("gStazione", { type: "line", options: o1,
+    data: { labels: etichette, datasets: [
+      linea("Temperatura (°C)", t, "#C2410C"),
+      { ...linea("Umidità (%)", ur, COLORI.ecmwf), yAxisID: "y2" }] } });
+  nota("nStazioneT", t, ur);
+
+  // 2. vento medio e raffica
+  const ve = g("vento"), ra = g("raffica");
+  const o2 = opzioni(asse, "km/h", { y: { beginAtZero: true } });
+  o2.plugins.legend = legenda;
+  nuovoGrafico("gStazioneVento", { type: "line", options: o2,
+    data: { labels: etichette, datasets: [linea("Vento medio", ve, "#0F766E"), linea("Raffica", ra, "#0F766E", true)] } });
+  nota("nStazioneVento", ve, ra);
+
+  // 3. pressione al livello del mare
+  const pr = g("p");
+  nuovoGrafico("gStazionePress", { type: "line", options: opzioni(asse, "hPa"),
+    data: { labels: etichette, datasets: [linea("Pressione", pr, "#5B3FA0")] } });
+  nota("nStazionePress", pr);
+
+  // 4. pioggia: intensità (barre) e pioggia caduta da mezzanotte (linea, scala a destra)
+  const it = g("intensita"), pg = g("pioggia");
+  const o4 = opzioni(asse, "", { y: { beginAtZero: true, suggestedMax: 2 } });
+  o4.plugins.legend = legenda;
+  o4.plugins.tooltip.callbacks.label = (c) => " " + c.dataset.label + ": " + (c.parsed.y === null ? "–" : c.parsed.y.toFixed(1).replace(".", ",")) + (c.dataset.yAxisID === "y2" ? " mm" : " mm/h");
+  o4.scales.y.title = { display: true, text: "mm/h" };
+  o4.scales.y2 = { position: "right", beginAtZero: true, suggestedMax: 5, grid: { drawOnChartArea: false }, border: { display: false }, title: { display: true, text: "mm" } };
+  nuovoGrafico("gStazionePioggia", { type: "bar", options: o4,
+    data: { labels: etichette, datasets: [
+      { label: "Intensità", data: it, backgroundColor: COLORI.ecmwf, barPercentage: 1, categoryPercentage: 0.9 },
+      { ...linea("Caduta da mezzanotte", pg, "#16467D"), type: "line", yAxisID: "y2", tension: 0 }] } });
+  nota("nStazionePioggia", it, pg);
 }

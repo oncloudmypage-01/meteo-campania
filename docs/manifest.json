@@ -1,6 +1,6 @@
 {
-  "name": "Meteo Campania",
-  "short_name": "Meteo",
+  "name": "ItalMeteo",
+  "short_name": "ItalMeteo",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
